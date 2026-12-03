@@ -2,15 +2,26 @@ import { parseGpx } from './gpx'
 import { computeStats, trackBounds } from './stats'
 import type { Entry } from './types'
 
-export function entryFromGpx(xml: string, fileName: string): Entry {
-  const track = parseGpx(xml)
+export interface EntryInput {
+  id?: string
+  /** Overrides the name from the GPX. */
+  title?: string
+  gpx: string
+  trackSource: string
+  text?: string
+}
+
+export function buildEntry({ id, title, gpx, trackSource, text }: EntryInput): Entry {
+  const track = parseGpx(gpx)
+  const fileName = trackSource.split('/').pop() ?? trackSource
   return {
-    id: crypto.randomUUID(),
-    title: track.name ?? fileName.replace(/\.gpx$/i, ''),
-    sourceFileName: fileName,
+    id: id ?? crypto.randomUUID(),
+    title: title || track.name || fileName.replace(/\.gpx$/i, ''),
+    trackSource,
     track,
     stats: computeStats(track),
     bounds: trackBounds(track),
+    text,
   }
 }
 

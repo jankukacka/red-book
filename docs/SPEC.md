@@ -51,18 +51,39 @@ Single app. Viewing and editing share the same layout. Editing = the viewer plus
 - **Map ↔ book linking** (later slice): the entry currently scrolled into view is highlighted on the map. Clicking a track scrolls the book to its entry.
 - **Narrow screens:** map on top, book below. Not a priority, but don't block it.
 
-## Bundle format (v1, draft)
+## Bundle format (v1)
 
 ```
 diary.zip
-  manifest.json          # schemaVersion, diary metadata, entries, media index
+  manifest.json          # format, schemaVersion, diary metadata, entries
   entries/<entryId>.md   # entry text (Markdown)
   tracks/<entryId>.gpx   # original GPX
-  media/<mediaId>.<ext>  # original or resized photo/video
-  thumbs/<mediaId>.webp  # thumbnails (generated at export)
+  media/<mediaId>.<ext>  # (slice 4) original or resized photo/video
+  thumbs/<mediaId>.webp  # (slice 4) thumbnails, generated at export
 ```
 
-- `manifest.json` contains `schemaVersion` (from day one) and is validated on load.
+`manifest.json` as implemented (`src/lib/model/manifest.ts`):
+
+```json
+{
+  "format": "red-book-diary",
+  "schemaVersion": 1,
+  "id": "sample-sumava-2024",
+  "title": "Across Šumava",
+  "description": "optional",
+  "entries": [
+    { "id": "day-1", "title": "optional, overrides GPX name", "track": "tracks/day-1.gpx", "text": "entries/day-1.md" }
+  ]
+}
+```
+
+- Validated on load (valibot). Unknown fields are ignored, so v1 can gain optional fields without a version bump. A higher `schemaVersion` than the app knows is rejected with "update the app".
+- File locations are explicit paths in the manifest, not derived from ids, so hand-made bundles can keep original file names. Paths must be relative, with no `..`.
+- Entries appear in manifest order. The author decides the order.
+- The zip may wrap everything in one top-level folder (what "Compress folder" produces).
+- A missing or broken track skips that entry with a warning, not the whole diary. Missing text → entry without text.
+- Size limits on read: manifest and text 1 MB each, GPX 100 MB.
+- `samples/demo-diary/` is a reference bundle (synthetic tracks), covered by a test.
 - Media is placed in the text using Markdown image syntax with a media scheme: `![caption](media:<mediaId>)`. Consecutive images render as one thumbnail strip.
 - Position and time of each media item are stored in the manifest. They are computed at import (EXIF GPS, or timestamp matched to the track) and can be overridden by the user. The viewer does not recompute them.
 - Anchor things by time or coordinates, never by an index into the track points. That way re-simplifying or replacing a GPX doesn't break anything.
@@ -88,7 +109,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 
 0. ✅ **Scaffold.** Vite/Svelte/TS, split layout shell (map | book), this spec.
 1. ✅ **GPX on the map.** Open one or more GPX files directly (no bundle yet). Draw the tracks, fit the bounds, list the entries in the book panel with date and stats.
-2. **Bundle v1, read.** Manifest schema + validation, open a zip, render entry Markdown in the book.
+2. ✅ **Bundle v1, read.** Manifest schema + validation, open a zip, render entry Markdown in the book.
 3. **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
 4. **Photos.** Import, EXIF/time placement, thumbnails, map markers, embedded strips, lightbox.
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
@@ -105,7 +126,10 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-03: Viewer and editor are one app with the same layout.
 - 2026-12-03: GPX parsed by our own ~80-line parser instead of togeojson. We need points with time/elevation, not GeoJSON; no dependency. Routes (`rte`) are read as segments too.
 - 2026-12-03: Stats: distance summed per segment (no distance across gaps), elevation gain/loss with 5 m hysteresis, duration = elapsed first→last timestamp. Moving time later.
-- 2026-12-03: Entries are sorted by start time; entries without timestamps go last.
+- 2026-12-03: Loose GPX files are sorted by start time; entries without timestamps go last. Adding GPX to an open diary re-sorts it.
+- 2026-12-03: Opening a zip replaces the current diary (several at once comes in slice 7).
+- 2026-12-03: Markdown: raw HTML off, output sanitized with DOMPurify, links open in a new tab. Images are disabled until slice 4. Remote image URLs would let a bundle author track who reads it, so only `media:` images will be allowed.
+- 2026-12-03: Tests needing a DOM use jsdom. happy-dom was too unfaithful for DOMPurify.
 
 ## Open questions
 

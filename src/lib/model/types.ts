@@ -26,12 +26,22 @@ export interface TrackStats {
 /** [west, south, east, north] */
 export type Bounds = [number, number, number, number]
 
-/** One diary entry: one GPX track (+ later text and media). */
+/** One diary entry: one GPX track, its text (+ later media). */
 export interface Entry {
   id: string
   title: string
-  sourceFileName: string
+  /** Where the GPX came from: a loose file name or a path inside the bundle. */
+  trackSource: string
   track: Track
   stats: TrackStats
   bounds: Bounds
+  /** Diary text, Markdown. Untrusted: always render sanitized. */
+  text?: string
+}
+
+export interface Diary {
+  id: string
+  title: string
+  description?: string
+  entries: Entry[]
 }

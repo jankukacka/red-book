@@ -1,0 +1,20 @@
+{
+  "format": "red-book-diary",
+  "schemaVersion": 1,
+  "id": "sample-sumava-2024",
+  "title": "Across Šumava",
+  "description": "Two days on the bike through the Bohemian Forest. Sample diary with synthetic tracks.",
+  "entries": [
+    {
+      "id": "day-1",
+      "title": "Day 1: Up into the forest",
+      "track": "tracks/day-1.gpx",
+      "text": "entries/day-1.md"
+    },
+    {
+      "id": "day-2",
+      "track": "tracks/day-2.gpx",
+      "text": "entries/day-2.md"
+    }
+  ]
+}

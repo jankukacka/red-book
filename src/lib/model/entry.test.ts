@@ -6,7 +6,7 @@ function entry(id: string, startTime?: number): Entry {
   return {
     id,
     title: id,
-    sourceFileName: `${id}.gpx`,
+    trackSource: `${id}.gpx`,
     track: { segments: [] },
     stats: { distanceM: 0, startTime },
     bounds: [0, 0, 0, 0],

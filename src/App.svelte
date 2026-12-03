@@ -24,7 +24,7 @@
     if (!hasFiles(e)) return
     e.preventDefault()
     dragging = false
-    diary.addFiles(Array.from(e.dataTransfer!.files))
+    diary.openFiles(Array.from(e.dataTransfer!.files))
   }
 </script>
 
@@ -32,19 +32,20 @@
 
 <main class="layout">
   <section class="map-pane">
-    <MapView entries={diary.entries} />
+    <MapView entries={diary.current?.entries ?? []} />
   </section>
   <section class="book-pane">
     <BookPanel
-      entries={diary.entries}
-      errors={diary.errors}
-      onFiles={(files) => diary.addFiles(files)}
+      diary={diary.current}
+      messages={diary.messages}
+      loading={diary.loading}
+      onFiles={(files) => diary.openFiles(files)}
     />
   </section>
 </main>
 
 {#if dragging}
-  <div class="drop-overlay">Drop GPX files</div>
+  <div class="drop-overlay">Drop a diary (.zip) or GPX files</div>
 {/if}
 
 <style>

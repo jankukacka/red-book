@@ -21,3 +21,9 @@ Client-side app for outdoor trip diaries (GPX + text + photos), shared as zip bu
 - `src/lib/map/`: MapLibre components
 - `src/lib/book/`: diary reading panel
 - `src/lib/model/`: domain types and pure logic (unit-tested, no UI)
+- `src/lib/bundle/`: reading (later writing) diary zip bundles
+- `src/lib/state/`: app state (Svelte runes)
+- `src/lib/map/maplibre.ts`: import MapLibre from here, never directly (sets worker URL)
+- `samples/demo-diary/`: reference bundle, unpacked
+
+Tests needing a DOM: `// @vitest-environment jsdom` at the top of the file.
