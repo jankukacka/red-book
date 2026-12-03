@@ -1,0 +1,113 @@
+# Red Book — Spec
+
+Living document. Captures intent and big picture so each small slice is built with the next ones in mind.
+Update it when a decision is made or changed. Keep it short.
+
+## Vision
+
+A digital diary of outdoor trips (mainly bikepacking). GPX tracks on a map, a diary text per track, and photos/videos tied to places along the way.
+
+- **No backend.** Static client-side app (Cloudflare Pages). Diaries are shared as a single zip file plus a link to the app.
+- **Create** a diary: import GPX, write text, add photos/videos, export a zip bundle.
+- **View** a diary: open the zip, read the story, browse the map and media.
+- **Many diaries at once**: open several bundles and see all trips overlaid. Navigate between them.
+
+Typical diaries:
+- Multi-day trip: one GPX per day, one entry per day.
+- Collection ("Biking memories 2026"): many unrelated one-day rides in one diary.
+
+## Concepts
+
+| Concept | Meaning |
+|---|---|
+| **Diary** | One bundle (zip). Title, description, list of entries. Can be one trip or a loose collection. |
+| **Entry** | One GPX track + one diary text + media. Ordered within the diary (default: by start time). |
+| **Track** | Geometry from the GPX (with timestamps and elevation if present). Original GPX kept in the bundle. |
+| **Media item** | Photo or video belonging to an entry. Has an optional position (lat/lon) and time. |
+| **Embedded media** | Media referenced from the entry text. Shown as an inline thumbnail strip in the text. |
+| **Map-only media** | Media not referenced in the text. Shown only as a marker on the map. |
+
+All media of an entry (embedded or not) can appear on the map if it has a position.
+
+## UI
+
+Single app. Viewing and editing share the same layout. Editing = the viewer plus edit controls (WYSIWYG-ish), not a separate app.
+
+```
++---------------------------+---------------------------+
+|                           |  Diary title              |
+|                           |                           |
+|          MAP              |  Entry 1 — date, stats    |
+|  tracks, media markers    |  text… [thumb][thumb]…    |
+|                           |                           |
+|                           |  Entry 2 — …              |
+|                           |  (scrollable "book")      |
++---------------------------+---------------------------+
+```
+
+- **Left half: map.** All tracks of the loaded diaries. Media with a position shown as markers. Click a marker → open the media in the lightbox.
+- **Right half: book.** One continuous scrollable page, no paging. Book-like typography. One section per entry: heading, date, stats (distance, elevation gain, duration), then the text with embedded thumbnail strips.
+- **Lightbox.** Click a thumbnail → full-size view, browse left/right through the entry's media, zoom photos, play videos.
+- **Map ↔ book linking** (later slice): the entry currently scrolled into view is highlighted on the map. Clicking a track scrolls the book to its entry.
+- **Narrow screens:** map on top, book below. Not a priority, but don't block it.
+
+## Bundle format (v1, draft)
+
+```
+diary.zip
+  manifest.json          # schemaVersion, diary metadata, entries, media index
+  entries/<entryId>.md   # entry text (Markdown)
+  tracks/<entryId>.gpx   # original GPX
+  media/<mediaId>.<ext>  # original or resized photo/video
+  thumbs/<mediaId>.webp  # thumbnails (generated at export)
+```
+
+- `manifest.json` contains `schemaVersion` (from day one) and is validated on load.
+- Media is placed in the text using Markdown image syntax with a media scheme: `![caption](media:<mediaId>)`. Consecutive images render as one thumbnail strip.
+- Position and time of each media item are stored in the manifest. They are computed at import (EXIF GPS, or timestamp matched to the track) and can be overridden by the user. The viewer does not recompute them.
+- Anchor things by time or coordinates, never by an index into the track points. That way re-simplifying or replacing a GPX doesn't break anything.
+- Media in the zip is stored without compression (it's already compressed). Zip64 for large bundles.
+- Simplified geometry and stats may be precomputed into the manifest later for speed. The original GPX stays the source of truth.
+
+## Tech stack
+
+- Vite + TypeScript + Svelte 5 (plain SPA, no SvelteKit).
+- MapLibre GL JS. Tiles: OpenFreeMap (no API key). Tile source kept configurable.
+- `@tmcw/togeojson` (GPX), Turf.js (distance, nearest point, simplify).
+- `@zip.js/zip.js` (lazy read and streaming write of large zips).
+- `exifr` (photo GPS and time), thumbnails via `createImageBitmap` + `OffscreenCanvas` in a worker.
+- `markdown-it` + DOMPurify. Bundles from others are untrusted, so always sanitize.
+- OPFS + IndexedDB for in-progress work and remembering opened diaries.
+- Vitest (unit), Playwright (e2e, later).
+
+Libraries are added when the slice that needs them is built, not up front.
+
+## Roadmap (slices)
+
+Each slice is small and usable on its own. Order may change. Mark done slices with ✅.
+
+0. ✅ **Scaffold.** Vite/Svelte/TS, split layout shell (map | book), this spec.
+1. **GPX on the map.** Open one or more GPX files directly (no bundle yet). Draw the tracks, fit the bounds, list the entries in the book panel with date and stats.
+2. **Bundle v1, read.** Manifest schema + validation, open a zip, render entry Markdown in the book.
+3. **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
+4. **Photos.** Import, EXIF/time placement, thumbnails, map markers, embedded strips, lightbox.
+5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
+6. **Map ↔ book linking.** Scroll sync and highlighting.
+7. **Multiple diaries.** Open several zips, overlay them with a colour per diary, switch between them.
+8. **Persistence & PWA.** Remember opened diaries and drafts (OPFS/IndexedDB), offline, Cloudflare deploy.
+
+Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `HttpRangeReader`), photo resize on export, 3D terrain fly-along.
+
+## Decisions log
+
+- 2026-12-03: One entry per GPX. Book = one continuous scroll page, right half. Map = left half.
+- 2026-12-03: Media is either embedded in the text or map-only. Both kinds live under the entry.
+- 2026-12-03: Viewer and editor are one app with the same layout.
+
+## Open questions
+
+- Entry without a GPX (rest day, text only)? Probably allow it later.
+- Entry spanning multiple GPX files (a ride recorded in parts)? Merge on import, or allow several tracks per entry?
+- Diary-level text (intro/epilogue)?
+- Text editor: plain Markdown textarea + preview, or a richer editor?
+- How to give the map a colour per entry vs. per diary when several diaries are open?

@@ -1,0 +1,31 @@
+:root {
+  --text: #2b2622;
+  --text-muted: #8a8079;
+  --paper: #fbf8f2;
+  --border: #e4ddd2;
+  --accent: #a3262a;
+
+  --font-book: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+
+  color: var(--text);
+  font-family: var(--font-ui);
+  line-height: 1.5;
+  -webkit-font-smoothing: antialiased;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+}
+
+.book {
+  font-family: var(--font-book);
+  font-size: 1.125rem;
+  line-height: 1.7;
+}
