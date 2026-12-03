@@ -73,7 +73,7 @@ diary.zip
 
 - Vite + TypeScript + Svelte 5 (plain SPA, no SvelteKit).
 - MapLibre GL JS. Tiles: OpenFreeMap (no API key). Tile source kept configurable.
-- `@tmcw/togeojson` (GPX), Turf.js (distance, nearest point, simplify).
+- Own small GPX parser (`src/lib/model/gpx.ts`) and stats (haversine, elevation with a noise threshold). Turf.js when we need nearest point / simplify.
 - `@zip.js/zip.js` (lazy read and streaming write of large zips).
 - `exifr` (photo GPS and time), thumbnails via `createImageBitmap` + `OffscreenCanvas` in a worker.
 - `markdown-it` + DOMPurify. Bundles from others are untrusted, so always sanitize.
@@ -87,7 +87,7 @@ Libraries are added when the slice that needs them is built, not up front.
 Each slice is small and usable on its own. Order may change. Mark done slices with ✅.
 
 0. ✅ **Scaffold.** Vite/Svelte/TS, split layout shell (map | book), this spec.
-1. **GPX on the map.** Open one or more GPX files directly (no bundle yet). Draw the tracks, fit the bounds, list the entries in the book panel with date and stats.
+1. ✅ **GPX on the map.** Open one or more GPX files directly (no bundle yet). Draw the tracks, fit the bounds, list the entries in the book panel with date and stats.
 2. **Bundle v1, read.** Manifest schema + validation, open a zip, render entry Markdown in the book.
 3. **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
 4. **Photos.** Import, EXIF/time placement, thumbnails, map markers, embedded strips, lightbox.
@@ -103,6 +103,9 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-03: One entry per GPX. Book = one continuous scroll page, right half. Map = left half.
 - 2026-12-03: Media is either embedded in the text or map-only. Both kinds live under the entry.
 - 2026-12-03: Viewer and editor are one app with the same layout.
+- 2026-12-03: GPX parsed by our own ~80-line parser instead of togeojson. We need points with time/elevation, not GeoJSON; no dependency. Routes (`rte`) are read as segments too.
+- 2026-12-03: Stats: distance summed per segment (no distance across gaps), elevation gain/loss with 5 m hysteresis, duration = elapsed first→last timestamp. Moving time later.
+- 2026-12-03: Entries are sorted by start time; entries without timestamps go last.
 
 ## Open questions
 
@@ -111,3 +114,5 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - Diary-level text (intro/epilogue)?
 - Text editor: plain Markdown textarea + preview, or a richer editor?
 - How to give the map a colour per entry vs. per diary when several diaries are open?
+- Time zones: GPX times are UTC; dates are currently shown in the browser's time zone. A trip abroad may show the wrong day. Derive the zone from coordinates, or store it per diary?
+- Elevation: use GPX elevation as is, or offer correction from a DEM later?

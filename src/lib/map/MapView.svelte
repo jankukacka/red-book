@@ -1,22 +1,56 @@
 <script lang="ts">
-  import { Map, NavigationControl, ScaleControl } from 'maplibre-gl'
+  import { Map as MapLibreMap, NavigationControl, ScaleControl, type GeoJSONSource } from './maplibre'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { onMount } from 'svelte'
-  import { MAP_STYLE_URL } from './config'
+  import type { Entry } from '../model/types'
+  import { unionBounds } from '../model/stats'
+  import { MAP_STYLE_URL, TRACK_COLOR } from './config'
+  import { tracksToGeoJson } from './geojson'
+
+  let { entries }: { entries: Entry[] } = $props()
 
   let container: HTMLDivElement
+  let map: MapLibreMap | undefined
+  let ready = $state(false)
 
   onMount(() => {
-    const map = new Map({
+    const m = new MapLibreMap({
       container,
       style: MAP_STYLE_URL,
       center: [14.4, 50.08],
       zoom: 5,
     })
-    map.addControl(new NavigationControl(), 'top-right')
-    map.addControl(new ScaleControl(), 'bottom-left')
+    m.addControl(new NavigationControl(), 'top-right')
+    m.addControl(new ScaleControl(), 'bottom-left')
 
-    return () => map.remove()
+    m.on('load', () => {
+      m.addSource('tracks', { type: 'geojson', data: tracksToGeoJson([]) })
+      m.addLayer({
+        id: 'tracks-casing',
+        type: 'line',
+        source: 'tracks',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 },
+      })
+      m.addLayer({
+        id: 'tracks-line',
+        type: 'line',
+        source: 'tracks',
+        layout: { 'line-join': 'round', 'line-cap': 'round' },
+        paint: { 'line-color': TRACK_COLOR, 'line-width': 3.5 },
+      })
+      ready = true
+    })
+
+    map = m
+    return () => m.remove()
+  })
+
+  $effect(() => {
+    if (!ready || !map) return
+    map.getSource<GeoJSONSource>('tracks')?.setData(tracksToGeoJson(entries))
+    const bounds = unionBounds(entries.map((e) => e.bounds))
+    if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 800 })
   })
 </script>
 
