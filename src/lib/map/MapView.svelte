@@ -2,7 +2,7 @@
   import { Map as MapLibreMap, NavigationControl, ScaleControl, type GeoJSONSource } from './maplibre'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { onMount } from 'svelte'
-  import type { Entry } from '../model/types'
+  import type { Entry, Track } from '../model/types'
   import { unionBounds } from '../model/stats'
   import { MAP_STYLE_URL, TRACK_COLOR } from './config'
   import { tracksToGeoJson } from './geojson'
@@ -46,8 +46,15 @@
     return () => m.remove()
   })
 
+  // Entries are replaced on every text edit; redraw/refit only when the tracks change.
+  let drawnTracks: Track[] = []
+
   $effect(() => {
     if (!ready || !map) return
+    const tracks = entries.map((e) => e.track)
+    if (tracks.length === drawnTracks.length && tracks.every((t, i) => t === drawnTracks[i])) return
+    drawnTracks = tracks
+
     map.getSource<GeoJSONSource>('tracks')?.setData(tracksToGeoJson(entries))
     const bounds = unionBounds(entries.map((e) => e.bounds))
     if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 800 })

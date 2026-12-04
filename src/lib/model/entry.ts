@@ -3,26 +3,33 @@ import { computeStats, trackBounds } from './stats'
 import type { Entry } from './types'
 
 export interface EntryInput {
-  id?: string
+  id: string
   /** Overrides the name from the GPX. */
   title?: string
   gpx: string
+  /** Original file; created from `gpx` if not given. */
+  gpxFile?: Blob
   trackSource: string
   text?: string
 }
 
-export function buildEntry({ id, title, gpx, trackSource, text }: EntryInput): Entry {
+export function buildEntry({ id, title, gpx, gpxFile, trackSource, text }: EntryInput): Entry {
   const track = parseGpx(gpx)
-  const fileName = trackSource.split('/').pop() ?? trackSource
   return {
-    id: id ?? crypto.randomUUID(),
-    title: title || track.name || fileName.replace(/\.gpx$/i, ''),
+    id,
+    title: title || track.name || fileStem(trackSource),
     trackSource,
+    gpxFile: gpxFile ?? new Blob([gpx], { type: 'application/gpx+xml' }),
     track,
     stats: computeStats(track),
     bounds: trackBounds(track),
     text,
   }
+}
+
+/** "tracks/Morning Ride.gpx" → "Morning Ride" */
+export function fileStem(path: string): string {
+  return (path.split('/').pop() ?? path).replace(/\.gpx$/i, '')
 }
 
 /** Chronological by start time; entries without timestamps keep their order at the end. */

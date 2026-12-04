@@ -1,18 +1,24 @@
 <script lang="ts">
   import { formatDistance } from '../format'
   import type { Diary } from '../model/types'
+  import type { BookActions } from './actions'
+  import { autosize } from './autosize'
   import EntrySection from './EntrySection.svelte'
 
   let {
     diary,
     messages,
     loading,
-    onFiles,
+    editing,
+    dirty,
+    actions,
   }: {
     diary: Diary | undefined
     messages: string[]
     loading: boolean
-    onFiles: (files: File[]) => void
+    editing: boolean
+    dirty: boolean
+    actions: BookActions
   } = $props()
 
   let input: HTMLInputElement
@@ -21,7 +27,7 @@
   const totalDistance = $derived(entries.reduce((sum, e) => sum + e.stats.distanceM, 0))
 
   function onChange() {
-    if (input.files?.length) onFiles(Array.from(input.files))
+    if (input.files?.length) actions.openFiles(Array.from(input.files))
     input.value = ''
   }
 </script>
@@ -30,9 +36,21 @@
   <header>
     <div class="toolbar">
       <span class="app-name">Red Book</span>
-      <button type="button" onclick={() => input.click()} disabled={loading}>
-        {loading ? 'Opening…' : 'Open…'}
-      </button>
+      <div class="buttons">
+        {#if dirty}
+          <span class="dirty" title="Export to keep your changes">Not exported</span>
+        {/if}
+        <button type="button" onclick={() => input.click()} disabled={loading}>
+          {loading ? 'Opening…' : editing ? 'Add GPX…' : 'Open…'}
+        </button>
+        {#if diary}
+          <button type="button" class:active={editing} onclick={actions.toggleEditing}>
+            {editing ? 'Done' : 'Edit'}
+          </button>
+          <button type="button" onclick={actions.exportDiary}>Export</button>
+          <button type="button" onclick={actions.closeDiary}>Close</button>
+        {/if}
+      </div>
       <input
         bind:this={input}
         type="file"
@@ -44,9 +62,28 @@
     </div>
 
     {#if diary}
-      <h1>{diary.title}</h1>
-      {#if diary.description}
-        <p class="description">{diary.description}</p>
+      {#if editing}
+        <input
+          class="title-input"
+          value={diary.title}
+          placeholder="Diary title"
+          aria-label="Diary title"
+          oninput={(e) => actions.updateDiary({ title: e.currentTarget.value })}
+        />
+        <textarea
+          class="description-input"
+          use:autosize
+          rows="1"
+          value={diary.description ?? ''}
+          placeholder="Short description (optional)"
+          aria-label="Diary description"
+          oninput={(e) => actions.updateDiary({ description: e.currentTarget.value })}
+        ></textarea>
+      {:else}
+        <h1>{diary.title || 'Untitled diary'}</h1>
+        {#if diary.description}
+          <p class="description">{diary.description}</p>
+        {/if}
       {/if}
       <p class="summary">
         {entries.length}
@@ -63,11 +100,22 @@
     </ul>
   {/if}
 
-  {#each entries as entry (entry.id)}
-    <EntrySection {entry} />
+  {#each entries as entry, i (entry.id)}
+    <EntrySection
+      {entry}
+      {editing}
+      {actions}
+      isFirst={i === 0}
+      isLast={i === entries.length - 1}
+    />
   {:else}
     <p class="empty">
-      No diary open yet. Open a diary (.zip) or GPX files, or drop them anywhere on the page.
+      {#if diary}
+        No entries. Add GPX files to this diary.
+      {:else}
+        No diary open yet. Open a diary (.zip) to read it, or GPX files to start a new one. You can
+        also drop files anywhere on the page.
+      {/if}
     </p>
   {/each}
 </article>
@@ -87,8 +135,15 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
+    gap: 1rem;
     margin-bottom: 2rem;
     font-family: var(--font-ui);
+  }
+
+  .buttons {
+    display: flex;
+    align-items: center;
+    gap: 0.4rem;
   }
 
   .app-name {
@@ -99,16 +154,53 @@
     color: var(--accent);
   }
 
-  h1 {
+  .dirty {
+    margin-right: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .dirty::before {
+    content: '● ';
+    color: #d08a1e;
+  }
+
+  h1,
+  .title-input {
+    font-family: var(--font-book);
     font-size: 2.4rem;
     font-weight: 600;
     line-height: 1.2;
     margin: 0 0 0.5rem;
+    color: var(--text);
   }
 
-  .description {
+  .description,
+  .description-input {
     margin: 0 0 0.75rem;
+    font-family: var(--font-book);
+    font-size: 1.125rem;
     font-style: italic;
+    line-height: 1.6;
+    color: var(--text);
+  }
+
+  .title-input,
+  .description-input {
+    display: block;
+    width: calc(100% + 1rem);
+    margin-left: -0.5rem;
+    padding: 0.2rem 0.5rem;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    background: #fff;
+    resize: none;
+  }
+
+  .title-input:focus,
+  .description-input:focus {
+    outline: none;
+    border: 1px solid var(--accent);
   }
 
   .summary {
@@ -121,7 +213,7 @@
   button {
     font-family: var(--font-ui);
     font-size: 0.9rem;
-    padding: 0.35rem 0.9rem;
+    padding: 0.35rem 0.8rem;
     border: 1px solid var(--border);
     border-radius: 6px;
     background: #fff;
@@ -132,6 +224,16 @@
   button:hover:not(:disabled) {
     border-color: var(--accent);
     color: var(--accent);
+  }
+
+  button.active {
+    background: var(--accent);
+    border-color: var(--accent);
+    color: #fff;
+  }
+
+  button.active:hover {
+    color: #fff;
   }
 
   button:disabled {

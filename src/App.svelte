@@ -1,9 +1,42 @@
 <script lang="ts">
   import MapView from './lib/map/MapView.svelte'
   import BookPanel from './lib/book/BookPanel.svelte'
+  import type { BookActions } from './lib/book/actions'
   import { diary } from './lib/state/diary.svelte'
 
   let dragging = $state(false)
+
+  const DISCARD = 'This diary has changes that are not exported. Discard them?'
+
+  function openFiles(files: File[]) {
+    const replacesDiary = files.some((f) => /\.zip$/i.test(f.name))
+    if (replacesDiary && diary.dirty && !confirm(DISCARD)) return
+    diary.openFiles(files)
+  }
+
+  const actions: BookActions = {
+    openFiles,
+    toggleEditing: () => (diary.editing = !diary.editing),
+    updateDiary: (patch) => diary.updateDiary(patch),
+    updateEntry: (id, patch) => diary.updateEntry(id, patch),
+    removeEntry: (id) => diary.removeEntry(id),
+    moveEntry: (id, delta) => diary.moveEntry(id, delta),
+    exportDiary: async () => {
+      try {
+        await diary.export()
+      } catch (e) {
+        alert(`Export failed: ${e instanceof Error ? e.message : e}`)
+      }
+    },
+    closeDiary: () => {
+      if (diary.dirty && !confirm(DISCARD)) return
+      diary.close()
+    },
+  }
+
+  function onBeforeUnload(e: BeforeUnloadEvent) {
+    if (diary.dirty) e.preventDefault()
+  }
 
   function hasFiles(e: DragEvent) {
     return e.dataTransfer?.types.includes('Files') ?? false
@@ -24,11 +57,16 @@
     if (!hasFiles(e)) return
     e.preventDefault()
     dragging = false
-    diary.openFiles(Array.from(e.dataTransfer!.files))
+    openFiles(Array.from(e.dataTransfer!.files))
   }
 </script>
 
-<svelte:window ondragover={onDragOver} ondragleave={onDragLeave} ondrop={onDrop} />
+<svelte:window
+  ondragover={onDragOver}
+  ondragleave={onDragLeave}
+  ondrop={onDrop}
+  onbeforeunload={onBeforeUnload}
+/>
 
 <main class="layout">
   <section class="map-pane">
@@ -39,7 +77,9 @@
       diary={diary.current}
       messages={diary.messages}
       loading={diary.loading}
-      onFiles={(files) => diary.openFiles(files)}
+      editing={diary.editing}
+      dirty={diary.dirty}
+      {actions}
     />
   </section>
 </main>

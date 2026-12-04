@@ -1,20 +1,69 @@
 <script lang="ts">
   import { formatDate, formatDistance, formatDuration, formatElevation } from '../format'
   import type { Entry } from '../model/types'
+  import type { EntryActions } from './actions'
+  import { autosize } from './autosize'
   import { renderMarkdown } from './markdown'
 
-  let { entry }: { entry: Entry } = $props()
+  let {
+    entry,
+    editing,
+    isFirst,
+    isLast,
+    actions,
+  }: {
+    entry: Entry
+    editing: boolean
+    isFirst: boolean
+    isLast: boolean
+    actions: EntryActions
+  } = $props()
 
   const stats = $derived(entry.stats)
   // Sanitized in renderMarkdown; entry text is untrusted.
-  const html = $derived(entry.text ? renderMarkdown(entry.text) : '')
+  const html = $derived(!editing && entry.text ? renderMarkdown(entry.text) : '')
+
+  function remove() {
+    if (confirm(`Remove "${entry.title}" from the diary?`)) actions.removeEntry(entry.id)
+  }
 </script>
 
-<section class="entry">
-  {#if stats.startTime !== undefined}
-    <p class="date">{formatDate(stats.startTime)}</p>
+<section class="entry" class:editing>
+  <div class="meta">
+    {#if stats.startTime !== undefined}
+      <p class="date">{formatDate(stats.startTime)}</p>
+    {/if}
+    {#if editing}
+      <div class="entry-tools">
+        <button
+          type="button"
+          title="Move up"
+          disabled={isFirst}
+          onclick={() => actions.moveEntry(entry.id, -1)}>↑</button
+        >
+        <button
+          type="button"
+          title="Move down"
+          disabled={isLast}
+          onclick={() => actions.moveEntry(entry.id, 1)}>↓</button
+        >
+        <button type="button" title="Remove entry" onclick={remove}>✕</button>
+      </div>
+    {/if}
+  </div>
+
+  {#if editing}
+    <input
+      class="title-input"
+      value={entry.title}
+      placeholder={entry.track.name ?? 'Entry title'}
+      aria-label="Entry title"
+      oninput={(e) => actions.updateEntry(entry.id, { title: e.currentTarget.value })}
+    />
+  {:else}
+    <h2>{entry.title || entry.track.name || 'Untitled entry'}</h2>
   {/if}
-  <h2>{entry.title}</h2>
+
   <ul class="stats">
     <li title="Distance">{formatDistance(stats.distanceM)}</li>
     {#if stats.elevationGainM !== undefined}
@@ -27,7 +76,17 @@
       <li title="Elapsed time">{formatDuration(stats.durationMs)}</li>
     {/if}
   </ul>
-  {#if html}
+
+  {#if editing}
+    <textarea
+      class="text-input"
+      use:autosize
+      value={entry.text ?? ''}
+      placeholder="Write about this day… Markdown: **bold**, *italic*, > quote, - list, [link](https://…)"
+      aria-label="Entry text"
+      oninput={(e) => actions.updateEntry(entry.id, { text: e.currentTarget.value })}
+    ></textarea>
+  {:else if html}
     <div class="text">{@html html}</div>
   {/if}
 </section>
@@ -36,6 +95,13 @@
   .entry {
     padding: 2rem 0;
     border-top: 1px solid var(--border);
+  }
+
+  .meta {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    min-height: 1.5rem;
   }
 
   .date {
@@ -47,11 +113,69 @@
     color: var(--text-muted);
   }
 
-  h2 {
+  .entry-tools {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: auto;
+  }
+
+  .entry-tools button {
+    width: 1.9rem;
+    height: 1.9rem;
+    padding: 0;
+    font-size: 0.85rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+
+  .entry-tools button:hover:not(:disabled) {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  .entry-tools button:disabled {
+    opacity: 0.35;
+    cursor: default;
+  }
+
+  h2,
+  .title-input {
     margin: 0.2rem 0 0.6rem;
+    font-family: var(--font-book);
     font-size: 1.6rem;
     font-weight: 600;
     line-height: 1.25;
+    color: var(--text);
+  }
+
+  .title-input,
+  .text-input {
+    display: block;
+    width: calc(100% + 1rem);
+    padding: 0.3rem 0.5rem;
+    margin-left: -0.5rem;
+    border: 1px dashed var(--border);
+    border-radius: 6px;
+    background: #fff;
+  }
+
+  .title-input:focus,
+  .text-input:focus {
+    outline: none;
+    border: 1px solid var(--accent);
+  }
+
+  .text-input {
+    margin-top: 1.25rem;
+    min-height: 8rem;
+    resize: vertical;
+    font-family: var(--font-book);
+    font-size: 1.05rem;
+    line-height: 1.6;
+    color: var(--text);
   }
 
   .stats {

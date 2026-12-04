@@ -110,7 +110,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 0. ✅ **Scaffold.** Vite/Svelte/TS, split layout shell (map | book), this spec.
 1. ✅ **GPX on the map.** Open one or more GPX files directly (no bundle yet). Draw the tracks, fit the bounds, list the entries in the book panel with date and stats.
 2. ✅ **Bundle v1, read.** Manifest schema + validation, open a zip, render entry Markdown in the book.
-3. **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
+3. ✅ **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
 4. **Photos.** Import, EXIF/time placement, thumbnails, map markers, embedded strips, lightbox.
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
 6. **Map ↔ book linking.** Scroll sync and highlighting.
@@ -130,13 +130,17 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-03: Opening a zip replaces the current diary (several at once comes in slice 7).
 - 2026-12-03: Markdown: raw HTML off, output sanitized with DOMPurify, links open in a new tab. Images are disabled until slice 4. Remote image URLs would let a bundle author track who reads it, so only `media:` images will be allowed.
 - 2026-12-03: Tests needing a DOM use jsdom. happy-dom was too unfaithful for DOMPurify.
+- 2026-12-03: Editing is an "Edit" toggle on the same page. Diary title and description, entry titles and text become inputs in place. Entries can be reordered (↑/↓) and removed. Text editor is a plain Markdown textarea that grows with its content.
+- 2026-12-03: Entry ids are readable slugs (from the GPX file name for new entries, unique within the diary). Export writes `tracks/<id>.gpx` (the original GPX, byte for byte) and `entries/<id>.md` (only if there is text). Entry titles are always written to the manifest.
+- 2026-12-03: Export = in-memory zip + browser download, named after the diary title. Streaming to disk (`showSaveFilePicker`) waits until media makes bundles big.
+- 2026-12-03: Nothing is saved automatically yet. "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions
 
 - Entry without a GPX (rest day, text only)? Probably allow it later.
 - Entry spanning multiple GPX files (a ride recorded in parts)? Merge on import, or allow several tracks per entry?
 - Diary-level text (intro/epilogue)?
-- Text editor: plain Markdown textarea + preview, or a richer editor?
+- Text editor: plain Markdown textarea for now (no preview; toggle Edit off to see it rendered). Richer editor later if it feels clumsy?
 - How to give the map a colour per entry vs. per diary when several diaries are open?
 - Time zones: GPX times are UTC; dates are currently shown in the browser's time zone. A trip abroad may show the wrong day. Derive the zone from coordinates, or store it per diary?
 - Elevation: use GPX elevation as is, or offer correction from a DEM later?

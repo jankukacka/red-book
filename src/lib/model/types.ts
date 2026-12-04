@@ -32,6 +32,8 @@ export interface Entry {
   title: string
   /** Where the GPX came from: a loose file name or a path inside the bundle. */
   trackSource: string
+  /** The original GPX, kept unchanged and written back on export. */
+  gpxFile: Blob
   track: Track
   stats: TrackStats
   bounds: Bounds

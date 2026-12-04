@@ -7,6 +7,7 @@ function entry(id: string, startTime?: number): Entry {
     id,
     title: id,
     trackSource: `${id}.gpx`,
+    gpxFile: new Blob(),
     track: { segments: [] },
     stats: { distanceM: 0, startTime },
     bounds: [0, 0, 0, 0],

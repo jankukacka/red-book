@@ -1,13 +1,20 @@
+import { exportDiaryZip, exportFileName } from '../bundle/export'
 import { loadDiaryFromZip } from '../bundle/load'
-import { buildEntry, sortEntries } from '../model/entry'
+import { buildEntry, fileStem, sortEntries } from '../model/entry'
+import { uniqueSlug } from '../model/slug'
+import type { DiaryPatch, EntryPatch } from '../book/actions'
 import type { Diary, Entry } from '../model/types'
 
 /** The diary currently open. Becomes a list of diaries in the multi-diary slice. */
 class DiaryState {
   // Raw: tracks can have tens of thousands of points; deep proxies would be wasteful.
+  // Every change replaces objects; unchanged entries (and their tracks) keep identity.
   current = $state.raw<Diary | undefined>(undefined)
   messages = $state<string[]>([])
   loading = $state(false)
+  editing = $state(false)
+  /** Changes since last open/export. Nothing is persisted yet (slice 8). */
+  dirty = $state(false)
 
   /** .zip opens a diary (replacing the current one); .gpx files are added as entries. */
   async openFiles(files: File[]) {
@@ -27,29 +34,93 @@ class DiaryState {
         try {
           const { diary, warnings } = await loadDiaryFromZip(zips[0])
           this.current = diary
+          this.dirty = false
+          this.editing = false
           messages.push(...warnings.map((w) => `${zips[0].name}: ${w}`))
         } catch (e) {
           messages.push(`${zips[0].name}: ${errorText(e)}`)
         }
       }
 
+      const base = this.current ?? newDiary()
+      const ids = base.entries.map((e) => e.id)
       const added: Entry[] = []
       for (const f of gpxs) {
         try {
-          added.push(buildEntry({ gpx: await f.text(), trackSource: f.name }))
+          const id = uniqueSlug(fileStem(f.name), ids)
+          added.push(buildEntry({ id, gpx: await f.text(), gpxFile: f, trackSource: f.name }))
+          ids.push(id)
         } catch (e) {
           messages.push(`${f.name}: ${errorText(e)}`)
         }
       }
       if (added.length > 0) {
-        const base = this.current ?? { id: crypto.randomUUID(), title: 'Untitled diary', entries: [] }
         this.current = { ...base, entries: sortEntries([...base.entries, ...added]) }
+        this.dirty = true
       }
     } finally {
       this.messages = messages
       this.loading = false
     }
   }
+
+  close() {
+    this.current = undefined
+    this.messages = []
+    this.editing = false
+    this.dirty = false
+  }
+
+  updateDiary(patch: DiaryPatch) {
+    if (!this.current) return
+    this.current = { ...this.current, ...patch }
+    this.dirty = true
+  }
+
+  updateEntry(id: string, patch: EntryPatch) {
+    this.mapEntries((entries) => entries.map((e) => (e.id === id ? { ...e, ...patch } : e)))
+  }
+
+  removeEntry(id: string) {
+    this.mapEntries((entries) => entries.filter((e) => e.id !== id))
+  }
+
+  moveEntry(id: string, delta: -1 | 1) {
+    this.mapEntries((entries) => {
+      const i = entries.findIndex((e) => e.id === id)
+      const j = i + delta
+      if (i < 0 || j < 0 || j >= entries.length) return entries
+      const next = [...entries]
+      ;[next[i], next[j]] = [next[j], next[i]]
+      return next
+    })
+  }
+
+  async export() {
+    if (!this.current) return
+    const blob = await exportDiaryZip(this.current)
+    download(blob, exportFileName(this.current))
+    this.dirty = false
+  }
+
+  private mapEntries(fn: (entries: Entry[]) => Entry[]) {
+    if (!this.current) return
+    this.current = { ...this.current, entries: fn(this.current.entries) }
+    this.dirty = true
+  }
+}
+
+function newDiary(): Diary {
+  return { id: crypto.randomUUID(), title: 'Untitled diary', entries: [] }
+}
+
+function download(blob: Blob, fileName: string) {
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = fileName
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(url), 10_000)
 }
 
 function errorText(e: unknown): string {
