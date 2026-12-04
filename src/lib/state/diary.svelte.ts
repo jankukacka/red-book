@@ -6,6 +6,8 @@ import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
 import { removeMediaRefs } from '../model/mediaRefs'
 import { uniqueSlug } from '../model/slug'
 import type { Diary, Entry, MediaItem } from '../model/types'
+import { DraftStore } from '../storage/draft'
+import { idbKV } from '../storage/kv'
 
 /** The diary currently open. Becomes a list of diaries in the multi-diary slice. */
 class DiaryState {
@@ -15,10 +17,78 @@ class DiaryState {
   messages = $state<string[]>([])
   loading = $state(false)
   editing = $state(false)
-  /** Changes since last open/export. Nothing is persisted yet (slice 8). */
+  /** Changes since last open/export. (They are autosaved in the browser, but not in a zip.) */
   dirty = $state(false)
   /** Long-running work (photo import, export), shown in the toolbar. */
   busy = $state<string | undefined>(undefined)
+  /** A change is waiting to be written to browser storage. */
+  saving = $state(false)
+
+  /** The zip the current diary was opened from; its photos are read lazily from it. */
+  private zip: Blob | undefined
+  private drafts = new DraftStore(idbKV())
+  private saveTimer: ReturnType<typeof setTimeout> | undefined
+  /** Saves (and clears) run one after another. */
+  private saveChain: Promise<void> = Promise.resolve()
+  private saveErrorShown = false
+  private persistRequested = false
+
+  /** On startup: reopen whatever was open before the reload. */
+  async restore() {
+    this.loading = true
+    try {
+      const restored = await this.drafts.load()
+      if (!restored || this.current) return
+      this.current = restored.diary
+      this.zip = restored.zip
+      this.dirty = restored.dirty
+      this.messages = restored.warnings
+    } catch (e) {
+      this.messages = [`Could not restore the last diary: ${errorText(e)}`]
+    } finally {
+      this.loading = false
+    }
+  }
+
+  /** Autosave, debounced so typing doesn't write on every keystroke. */
+  private scheduleSave(delayMs = 800) {
+    clearTimeout(this.saveTimer)
+    this.saving = true
+    this.saveTimer = setTimeout(() => {
+      const snapshot = this.current
+      const state = { dirty: this.dirty, zip: this.zip }
+      this.saveChain = this.saveChain
+        .then(async () => {
+          if (!snapshot) return
+          if (state.dirty) this.requestPersistentStorage()
+          await this.drafts.save({ diary: snapshot, ...state })
+        })
+        .catch((e) => {
+          if (this.saveErrorShown) return
+          this.saveErrorShown = true
+          this.messages = [
+            ...this.messages,
+            `Can't save in this browser (${errorText(e)}). Export to keep your changes.`,
+          ]
+        })
+        .finally(() => {
+          if (this.current === snapshot) this.saving = false
+        })
+    }, delayMs)
+  }
+
+  /** Ask the browser not to evict our storage under pressure (may prompt in Firefox). */
+  private requestPersistentStorage() {
+    if (this.persistRequested) return
+    this.persistRequested = true
+    navigator.storage?.persist?.().catch(() => {})
+  }
+
+  private setDiary(diary: Diary | undefined, dirty: boolean) {
+    this.current = diary
+    this.dirty = dirty
+    this.scheduleSave()
+  }
 
   /** .zip opens a diary (replacing the current one); .gpx files are added as entries. */
   async openFiles(files: File[]) {
@@ -37,8 +107,8 @@ class DiaryState {
       if (zips.length > 0) {
         try {
           const { diary, warnings } = await loadDiaryFromZip(zips[0])
-          this.current = diary
-          this.dirty = false
+          this.zip = zips[0]
+          this.setDiary(diary, false)
           this.editing = false
           messages.push(...warnings.map((w) => `${zips[0].name}: ${w}`))
         } catch (e) {
@@ -59,8 +129,7 @@ class DiaryState {
         }
       }
       if (added.length > 0) {
-        this.current = { ...base, entries: sortEntries([...base.entries, ...added]) }
-        this.dirty = true
+        this.setDiary({ ...base, entries: sortEntries([...base.entries, ...added]) }, true)
       }
     } finally {
       this.messages = messages
@@ -68,17 +137,22 @@ class DiaryState {
     }
   }
 
+  /** Close the diary and forget the autosaved copy. */
   close() {
+    clearTimeout(this.saveTimer)
     this.current = undefined
+    this.zip = undefined
     this.messages = []
     this.editing = false
     this.dirty = false
+    this.saving = false
+    // After any save already in flight, so it can't resurrect the draft.
+    this.saveChain = this.saveChain.then(() => this.drafts.clear()).catch(() => {})
   }
 
   updateDiary(patch: DiaryPatch) {
     if (!this.current) return
-    this.current = { ...this.current, ...patch }
-    this.dirty = true
+    this.setDiary({ ...this.current, ...patch }, true)
   }
 
   updateEntry(id: string, patch: EntryPatch) {
@@ -170,6 +244,7 @@ class DiaryState {
       })
       download(blob, exportFileName(this.current))
       this.dirty = false
+      this.scheduleSave(0)
     } finally {
       this.busy = undefined
     }
@@ -177,8 +252,7 @@ class DiaryState {
 
   private mapEntries(fn: (entries: Entry[]) => Entry[]) {
     if (!this.current) return
-    this.current = { ...this.current, entries: fn(this.current.entries) }
-    this.dirty = true
+    this.setDiary({ ...this.current, entries: fn(this.current.entries) }, true)
   }
 }
 

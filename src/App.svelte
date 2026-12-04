@@ -4,6 +4,7 @@
   import type { BookActions } from './lib/book/actions'
   import { scrollSpy } from './lib/book/scrollspy'
   import { diary } from './lib/state/diary.svelte'
+  import { onMount } from 'svelte'
   import Lightbox from './lib/media/Lightbox.svelte'
   import type { MediaItem } from './lib/model/types'
 
@@ -34,7 +35,12 @@
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  const DISCARD = 'This diary has changes that are not exported. Discard them?'
+  onMount(() => {
+    diary.restore()
+  })
+
+  const DISCARD =
+    'This diary has changes that are not exported. Closing it removes them from this browser. Discard them?'
 
   function openFiles(files: File[]) {
     const replacesDiary = files.some((f) => /\.zip$/i.test(f.name))
@@ -65,8 +71,9 @@
     },
   }
 
+  // Changes are autosaved; only warn if the last one hasn't been written yet.
   function onBeforeUnload(e: BeforeUnloadEvent) {
-    if (diary.dirty) e.preventDefault()
+    if (diary.saving) e.preventDefault()
   }
 
   function hasFiles(e: DragEvent) {

@@ -24,6 +24,12 @@ Client-side app for outdoor trip diaries (GPX + text + photos), shared as zip bu
 - `src/lib/bundle/`: reading (later writing) diary zip bundles
 - `src/lib/state/`: app state (Svelte runes)
 - `src/lib/media/`: photo import (EXIF, thumbnails, resize), lightbox, thumbnail URL cache
+- `src/lib/storage/`: autosave of the open diary (IndexedDB key-value; in-memory in tests)
+- `public/_headers`: Cloudflare response headers (CSP etc.); `docs/DEPLOY.md`: deploy checklist
+
+## Deploy
+
+Pushing to `master` deploys to Cloudflare (Workers Builds, assets-only Worker, `wrangler.jsonc`). **Never push without the user's explicit OK.** Commit locally only. Preview production locally: `npm run build && npx wrangler dev --ip 127.0.0.1`.
 - `src/lib/map/maplibre.ts`: import MapLibre from here, never directly (sets worker URL)
 - `samples/demo-diary/`: reference bundle, unpacked
 

@@ -82,21 +82,39 @@ export async function loadDiary(bundle: Bundle): Promise<LoadResult> {
 }
 
 function mediaFromBundle(bundle: Bundle, x: ManifestMedia): MediaItem {
-  const loadFile = () => bundle.readBlob(x.file)
-  const thumbPath = x.thumb
+  return bundleMediaItem(
+    bundle,
+    {
+      id: x.id,
+      type: 'photo',
+      fileName: x.fileName ?? x.file.split('/').pop() ?? x.id,
+      width: x.width,
+      height: x.height,
+      time: x.time ? Date.parse(x.time) : undefined,
+      position: x.position,
+      placement: x.position ? x.placement : undefined,
+    },
+    { file: x.file, thumb: x.thumb },
+  )
+}
+
+export type MediaMeta = Omit<MediaItem, 'loadFile' | 'loadThumb' | 'bundlePath'>
+
+/** A media item read lazily from an open bundle. A missing thumbnail is generated on demand. */
+export function bundleMediaItem(
+  bundle: Bundle,
+  meta: MediaMeta,
+  path: { file: string; thumb?: string },
+): MediaItem {
+  const loadFile = () => bundle.readBlob(path.file)
+  const thumb = path.thumb
   return {
-    id: x.id,
-    type: 'photo',
-    fileName: x.fileName ?? x.file.split('/').pop() ?? x.id,
-    width: x.width,
-    height: x.height,
-    time: x.time ? Date.parse(x.time) : undefined,
-    position: x.position,
-    placement: x.position ? x.placement : undefined,
+    ...meta,
+    bundlePath: path,
     loadFile,
     loadThumb:
-      thumbPath && bundle.has(thumbPath)
-        ? () => bundle.readBlob(thumbPath)
+      thumb && bundle.has(thumb)
+        ? () => bundle.readBlob(thumb)
         : async () => {
             const bitmap = await decodeImage(await loadFile())
             try {

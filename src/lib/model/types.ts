@@ -48,6 +48,8 @@ export interface MediaItem {
   /** Missing → not shown on the map (text only). */
   position?: LatLon
   placement?: Placement
+  /** Where it lives in the opened bundle, if it came from one (drafts reference, not copy). */
+  bundlePath?: { file: string; thumb?: string }
   /** Full image. Lazy: bundles are read on demand. */
   loadFile: () => Promise<Blob>
   /** Small JPEG thumbnail. */

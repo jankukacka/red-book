@@ -120,7 +120,7 @@ diary.zip
 - `heic-to` for HEIC on non-Safari browsers (lazy-loaded).
 - `exifr` (photo GPS and time). Thumbnails and export resize via `createImageBitmap` + `OffscreenCanvas` (main thread for now, 3 at a time; move to a worker if it gets sluggish).
 - `markdown-it` + DOMPurify. Bundles from others are untrusted, so always sanitize.
-- OPFS + IndexedDB for in-progress work and remembering opened diaries.
+- IndexedDB (via `idb-keyval`) for the autosaved diary, Blobs included. No OPFS for now.
 - Vitest (unit), Playwright (e2e, later).
 
 Libraries are added when the slice that needs them is built, not up front.
@@ -139,7 +139,10 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
 6. ✅ **Map ↔ book linking.** Scrolling highlights the active entry (map + heading bar). Click a track to scroll to its entry. Hover shows the title. The map follows the active track when it's out of view.
 7. **Multiple diaries.** Open several zips, overlay them with a colour per diary, switch between them.
-8. **Persistence & PWA.** Remember opened diaries and drafts (OPFS/IndexedDB), offline, Cloudflare deploy.
+8. **Persistence & deploy.**
+   - 8a ✅ Cloudflare deploy from `master` as an assets-only Worker (`wrangler.jsonc`, see `docs/DEPLOY.md`): Node pinned via `.nvmrc`, `_headers` with security headers, CSP (report-only at first), immutable caching of `/assets/*`, SPA fallback.
+   - 8b ✅ Autosave: the open diary (incl. unexported edits and added photos) is restored after a reload.
+   - 8c Offline / installable (PWA).
 
 Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `HttpRangeReader`), 3D terrain fly-along, camera clock offset, drop photos on the diary to auto-assign them to entries by time/position, decode photos in a Web Worker (HEIC is slow on the main thread).
 
@@ -173,7 +176,10 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-04: Layout: a paragraph containing only photos is a horizontal strip (9rem high, scrolls sideways). Photos inside a sentence are small inline thumbnails. To make one strip, put the references on the same line or consecutive lines; a blank line starts a new strip.
 - 2026-12-04: Lightbox from the text browses the photos in the text, in text order. From a map marker or the tray it browses all of the entry's photos.
 - 2026-12-04: The tray has ⤓ "insert at cursor" (last caret position in the textarea, or the end). Placed right after another photo it joins that strip; otherwise it starts its own paragraph. "Aa" marks photos used in the text. Removing a photo also removes its references from the text (asks first if it's used).
-- 2026-12-03: Nothing is saved automatically yet. "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
+- 2026-12-04: Deploy: Cloudflare Workers Builds (assets-only Worker, no script) builds and deploys `master` on push via `npx wrangler deploy`; `wrangler` is a devDependency to pin its version and to preview `_headers` locally (`wrangler dev`). **A push publishes.** CSP ships as `Content-Security-Policy-Report-Only` until a clean smoke test on the live site, then switches to enforcing (checklist in `docs/DEPLOY.md`).
+- 2026-12-04: Autosave to IndexedDB, 800 ms after the last change (export saves immediately). Stored: diary JSON (texts, titles, media metadata), each entry's GPX, photos added since opening, and the zip the diary was opened from. Photos from that zip are referenced by path, not copied. Blobs are only written when they changed; blobs of removed entries/photos are deleted. On startup the diary is restored, including "Not exported" status. Closing the diary deletes the saved copy (asks first if not exported). Leaving the page only warns while a save is still pending. The browser is asked for persistent storage on the first real edit.
+- 2026-12-04: One diary is autosaved (the open one). Several open diaries come with slice 7. Two tabs editing at once: last save wins.
+- 2026-12-03: Nothing is saved automatically yet. (Superseded by autosave, 8b.) "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions
 

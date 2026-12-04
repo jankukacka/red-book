@@ -45,7 +45,11 @@
         {#if busy}
           <span class="busy">{busy}</span>
         {:else if dirty}
-          <span class="dirty" title="Export to keep your changes">Not exported</span>
+          <span
+            class="dirty"
+            title="Your changes are saved in this browser, but not in a zip yet. Export to share or back them up."
+            >Not exported</span
+          >
         {/if}
         <button type="button" onclick={() => input.click()} disabled={loading}>
           {loading ? 'Opening…' : editing ? 'Add GPX…' : 'Open…'}
