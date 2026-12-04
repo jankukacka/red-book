@@ -9,6 +9,7 @@
     diary,
     messages,
     loading,
+    busy,
     editing,
     dirty,
     activeId,
@@ -17,6 +18,8 @@
     diary: Diary | undefined
     messages: string[]
     loading: boolean
+    /** Progress text of long-running work; disables export meanwhile. */
+    busy: string | undefined
     editing: boolean
     activeId: string | undefined
     dirty: boolean
@@ -39,7 +42,9 @@
     <div class="toolbar">
       <span class="app-name">Red Book</span>
       <div class="buttons">
-        {#if dirty}
+        {#if busy}
+          <span class="busy">{busy}</span>
+        {:else if dirty}
           <span class="dirty" title="Export to keep your changes">Not exported</span>
         {/if}
         <button type="button" onclick={() => input.click()} disabled={loading}>
@@ -49,7 +54,7 @@
           <button type="button" class:active={editing} onclick={actions.toggleEditing}>
             {editing ? 'Done' : 'Edit'}
           </button>
-          <button type="button" onclick={actions.exportDiary}>Export</button>
+          <button type="button" onclick={actions.exportDiary} disabled={!!busy}>Export</button>
           <button type="button" onclick={actions.closeDiary}>Close</button>
         {/if}
       </div>
@@ -158,6 +163,12 @@
   }
 
   .dirty {
+    margin-right: 0.4rem;
+    font-size: 0.8rem;
+    color: var(--text-muted);
+  }
+
+  .busy {
     margin-right: 0.4rem;
     font-size: 0.8rem;
     color: var(--text-muted);

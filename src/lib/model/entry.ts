@@ -1,6 +1,6 @@
 import { parseGpx } from './gpx'
 import { computeStats, trackBounds } from './stats'
-import type { Entry } from './types'
+import type { Entry, MediaItem } from './types'
 
 export interface EntryInput {
   id: string
@@ -11,9 +11,18 @@ export interface EntryInput {
   gpxFile?: Blob
   trackSource: string
   text?: string
+  media?: MediaItem[]
 }
 
-export function buildEntry({ id, title, gpx, gpxFile, trackSource, text }: EntryInput): Entry {
+export function buildEntry({
+  id,
+  title,
+  gpx,
+  gpxFile,
+  trackSource,
+  text,
+  media = [],
+}: EntryInput): Entry {
   const track = parseGpx(gpx)
   return {
     id,
@@ -24,7 +33,18 @@ export function buildEntry({ id, title, gpx, gpxFile, trackSource, text }: Entry
     stats: computeStats(track),
     bounds: trackBounds(track),
     text,
+    media: sortMedia(media),
   }
+}
+
+/** Time order; untimed photos last, by file name. */
+export function sortMedia(media: MediaItem[]): MediaItem[] {
+  return [...media].sort((a, b) => {
+    const ta = a.time ?? Infinity
+    const tb = b.time ?? Infinity
+    if (ta !== tb) return ta - tb
+    return a.fileName.localeCompare(b.fileName)
+  })
 }
 
 /** "tracks/Morning Ride.gpx" → "Morning Ride" */

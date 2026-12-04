@@ -16,11 +16,37 @@ export function isSafeBundlePath(path: string): boolean {
 const NonEmpty = v.pipe(v.string(), v.trim(), v.nonEmpty('must not be empty'))
 const BundlePath = v.pipe(v.string(), v.check(isSafeBundlePath, 'must be a relative path inside the bundle'))
 
+const PositiveInt = v.pipe(v.number(), v.integer(), v.minValue(1))
+const IsoTime = v.pipe(
+  v.string(),
+  v.check((s) => Number.isFinite(Date.parse(s)), 'must be an ISO date-time'),
+)
+
+const MediaSchema = v.object({
+  id: NonEmpty,
+  /** 'photo' for now. Unknown types are skipped by the loader, not rejected here. */
+  type: v.string(),
+  file: BundlePath,
+  thumb: v.optional(BundlePath),
+  fileName: v.optional(v.string()),
+  width: v.optional(PositiveInt),
+  height: v.optional(PositiveInt),
+  time: v.optional(IsoTime),
+  position: v.optional(
+    v.object({
+      lat: v.pipe(v.number(), v.minValue(-90), v.maxValue(90)),
+      lon: v.pipe(v.number(), v.minValue(-180), v.maxValue(180)),
+    }),
+  ),
+  placement: v.optional(v.picklist(['gps', 'time'])),
+})
+
 const ManifestEntrySchema = v.object({
   id: NonEmpty,
   title: v.optional(v.string()),
   track: BundlePath,
   text: v.optional(BundlePath),
+  media: v.optional(v.array(MediaSchema)),
 })
 
 const ManifestSchema = v.pipe(
@@ -36,10 +62,15 @@ const ManifestSchema = v.pipe(
     (m) => new Set(m.entries.map((e) => e.id)).size === m.entries.length,
     'entry ids must be unique',
   ),
+  v.check((m) => {
+    const ids = m.entries.flatMap((e) => (e.media ?? []).map((x) => x.id))
+    return new Set(ids).size === ids.length
+  }, 'media ids must be unique'),
 )
 
 export type Manifest = v.InferOutput<typeof ManifestSchema>
 export type ManifestEntry = Manifest['entries'][number]
+export type ManifestMedia = NonNullable<ManifestEntry['media']>[number]
 
 /** Validate parsed manifest JSON. Unknown fields are dropped (forward compatible within a version). */
 export function parseManifest(json: unknown): Manifest {

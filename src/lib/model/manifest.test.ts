@@ -38,6 +38,40 @@ describe('parseManifest', () => {
   })
 })
 
+describe('parseManifest media', () => {
+  const photo = {
+    id: 'p1',
+    type: 'photo',
+    file: 'media/p1.jpg',
+    thumb: 'thumbs/p1.jpg',
+    time: '2024-06-14T08:00:00.000Z',
+    position: { lat: 49, lon: 13 },
+    placement: 'gps',
+  }
+  const withMedia = (...media: object[]) => ({
+    ...valid,
+    entries: [{ ...valid.entries[0], media }],
+  })
+
+  it('accepts photos', () => {
+    expect(parseManifest(withMedia(photo)).entries[0].media?.[0].position).toEqual({
+      lat: 49,
+      lon: 13,
+    })
+  })
+
+  it('accepts unknown media types (skipped later by the loader)', () => {
+    expect(() => parseManifest(withMedia({ ...photo, type: 'video' }))).not.toThrow()
+  })
+
+  it('rejects bad positions, times, paths and duplicate ids', () => {
+    expect(() => parseManifest(withMedia({ ...photo, position: { lat: 91, lon: 0 } }))).toThrow()
+    expect(() => parseManifest(withMedia({ ...photo, time: 'soon' }))).toThrow(/ISO/)
+    expect(() => parseManifest(withMedia({ ...photo, file: '../x.jpg' }))).toThrow()
+    expect(() => parseManifest(withMedia(photo, photo))).toThrow(/media ids/)
+  })
+})
+
 describe('isSafeBundlePath', () => {
   it.each([
     ['tracks/a.gpx', true],

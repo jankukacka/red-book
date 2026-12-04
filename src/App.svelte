@@ -4,8 +4,23 @@
   import type { BookActions } from './lib/book/actions'
   import { scrollSpy } from './lib/book/scrollspy'
   import { diary } from './lib/state/diary.svelte'
+  import Lightbox from './lib/media/Lightbox.svelte'
+  import type { MediaItem } from './lib/model/types'
 
   let dragging = $state(false)
+
+  // Lightbox: raw, so MediaItems keep their identity (thumbnail cache is keyed by them).
+  let lightboxItems = $state.raw<MediaItem[] | undefined>()
+  let lightboxIndex = $state(0)
+
+  /** Open a photo, browsing all photos of its entry. */
+  function openMedia(entryId: string, mediaId: string) {
+    const media = diary.current?.entries.find((e) => e.id === entryId)?.media ?? []
+    const index = media.findIndex((m) => m.id === mediaId)
+    if (index < 0) return
+    lightboxItems = media
+    lightboxIndex = index
+  }
   /** Entry at the reading line of the book; highlighted on the map. */
   let activeEntryId = $state<string | undefined>()
   let bookPane: HTMLElement
@@ -31,6 +46,9 @@
     updateEntry: (id, patch) => diary.updateEntry(id, patch),
     removeEntry: (id) => diary.removeEntry(id),
     moveEntry: (id, delta) => diary.moveEntry(id, delta),
+    addPhotos: (entryId, files) => diary.addPhotos(entryId, files),
+    removeMedia: (entryId, mediaId) => diary.removeMedia(entryId, mediaId),
+    openMedia,
     exportDiary: async () => {
       try {
         await diary.export()
@@ -84,13 +102,19 @@
       entries={diary.current?.entries ?? []}
       activeId={activeEntryId}
       onSelect={scrollToEntry}
+      onPhotoSelect={openMedia}
     />
   </section>
-  <section class="book-pane" bind:this={bookPane} use:scrollSpy={{ onChange: (id) => (activeEntryId = id) }}>
+  <section
+    class="book-pane"
+    bind:this={bookPane}
+    use:scrollSpy={{ onChange: (id) => (activeEntryId = id) }}
+  >
     <BookPanel
       diary={diary.current}
       messages={diary.messages}
       loading={diary.loading}
+      busy={diary.busy}
       editing={diary.editing}
       dirty={diary.dirty}
       activeId={activeEntryId}
@@ -98,6 +122,14 @@
     />
   </section>
 </main>
+
+{#if lightboxItems}
+  <Lightbox
+    items={lightboxItems}
+    bind:index={lightboxIndex}
+    onClose={() => (lightboxItems = undefined)}
+  />
+{/if}
 
 {#if dragging}
   <div class="drop-overlay">Drop a diary (.zip) or GPX files</div>

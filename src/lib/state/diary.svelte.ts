@@ -1,9 +1,10 @@
 import { exportDiaryZip, exportFileName } from '../bundle/export'
 import { loadDiaryFromZip } from '../bundle/load'
-import { buildEntry, fileStem, sortEntries } from '../model/entry'
-import { uniqueSlug } from '../model/slug'
 import type { DiaryPatch, EntryPatch } from '../book/actions'
-import type { Diary, Entry } from '../model/types'
+import { importPhoto, mapLimit } from '../media/import'
+import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
+import { uniqueSlug } from '../model/slug'
+import type { Diary, Entry, MediaItem } from '../model/types'
 
 /** The diary currently open. Becomes a list of diaries in the multi-diary slice. */
 class DiaryState {
@@ -15,6 +16,8 @@ class DiaryState {
   editing = $state(false)
   /** Changes since last open/export. Nothing is persisted yet (slice 8). */
   dirty = $state(false)
+  /** Long-running work (photo import, export), shown in the toolbar. */
+  busy = $state<string | undefined>(undefined)
 
   /** .zip opens a diary (replacing the current one); .gpx files are added as entries. */
   async openFiles(files: File[]) {
@@ -96,11 +99,72 @@ class DiaryState {
     })
   }
 
+  /** Import photos into an entry: EXIF, placement on its track, thumbnails. */
+  async addPhotos(entryId: string, files: File[]) {
+    const entry = this.current?.entries.find((e) => e.id === entryId)
+    if (!entry || !this.current) return
+    const images = files.filter((f) => f.type.startsWith('image/') || /\.(jpe?g|png|webp|heic)$/i.test(f.name))
+    const messages = files
+      .filter((f) => !images.includes(f))
+      .map((f) => `${f.name}: not a photo (videos come later).`)
+
+    const taken = this.current.entries.flatMap((e) => e.media.map((m) => m.id))
+    const ids = images.map((f) => {
+      const id = uniqueSlug(f.name.replace(/\.[^.]+$/, ''), taken, 'photo')
+      taken.push(id)
+      return id
+    })
+
+    let done = 0
+    this.busy = `Adding photos 0/${images.length}…`
+    try {
+      const results = await mapLimit(images, 3, async (file, i) => {
+        const item = await importPhoto(file, ids[i], entry.track)
+        this.busy = `Adding photos ${++done}/${images.length}…`
+        return item
+      })
+      const added: MediaItem[] = []
+      results.forEach((r, i) => {
+        if (r.status === 'fulfilled') added.push(r.value)
+        else messages.push(`${images[i].name}: ${errorText(r.reason)}`)
+      })
+      if (added.length > 0) {
+        this.mapEntries((entries) =>
+          entries.map((e) => (e.id === entryId ? { ...e, media: sortMedia([...e.media, ...added]) } : e)),
+        )
+      }
+      const unplaced = added.filter((m) => !m.position).length
+      if (unplaced > 0) {
+        messages.push(
+          `${unplaced} of ${added.length} photos have no GPS and no time matching the track; they won't show on the map.`,
+        )
+      }
+    } finally {
+      this.busy = undefined
+      this.messages = messages
+    }
+  }
+
+  removeMedia(entryId: string, mediaId: string) {
+    this.mapEntries((entries) =>
+      entries.map((e) =>
+        e.id === entryId ? { ...e, media: e.media.filter((m) => m.id !== mediaId) } : e,
+      ),
+    )
+  }
+
   async export() {
     if (!this.current) return
-    const blob = await exportDiaryZip(this.current)
-    download(blob, exportFileName(this.current))
-    this.dirty = false
+    this.busy = 'Exporting…'
+    try {
+      const blob = await exportDiaryZip(this.current, {
+        onProgress: (done, total) => (this.busy = `Exporting photos ${done}/${total}…`),
+      })
+      download(blob, exportFileName(this.current))
+      this.dirty = false
+    } finally {
+      this.busy = undefined
+    }
   }
 
   private mapEntries(fn: (entries: Entry[]) => Entry[]) {

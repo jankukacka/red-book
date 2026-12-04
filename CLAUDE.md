@@ -23,6 +23,7 @@ Client-side app for outdoor trip diaries (GPX + text + photos), shared as zip bu
 - `src/lib/model/`: domain types and pure logic (unit-tested, no UI)
 - `src/lib/bundle/`: reading (later writing) diary zip bundles
 - `src/lib/state/`: app state (Svelte runes)
+- `src/lib/media/`: photo import (EXIF, thumbnails, resize), lightbox, thumbnail URL cache
 - `src/lib/map/maplibre.ts`: import MapLibre from here, never directly (sets worker URL)
 - `samples/demo-diary/`: reference bundle, unpacked
 

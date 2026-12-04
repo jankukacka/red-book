@@ -5,25 +5,37 @@
     Popup,
     ScaleControl,
     type GeoJSONSource,
-    type MapLayerMouseEvent,
+    type MapMouseEvent,
   } from './maplibre'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { onMount } from 'svelte'
-  import type { Bounds, Entry, Track } from '../model/types'
+  import type { Bounds, Entry, MediaItem, Track } from '../model/types'
   import { containsBounds, unionBounds } from '../model/stats'
+  import { thumbUrl } from '../media/urls'
   import { ACTIVE_TRACK_COLOR, HOVER_TRACK_COLOR, MAP_STYLE_URL, TRACK_COLOR } from './config'
-  import { tracksToGeoJson } from './geojson'
+  import { photosToGeoJson, tracksToGeoJson } from './geojson'
 
   let {
     entries,
     activeId,
     onSelect,
+    onPhotoSelect,
   }: {
     entries: Entry[]
     activeId: string | undefined
     /** A track was clicked. */
     onSelect: (entryId: string) => void
+    /** A photo marker was clicked. */
+    onPhotoSelect: (entryId: string, mediaId: string) => void
   } = $props()
+
+  const photoStroke = (id: string | undefined) =>
+    ['case', ['==', ['get', 'entryId'], id ?? ''], ACTIVE_TRACK_COLOR, TRACK_COLOR] as [
+      'case',
+      ['==', ['get', string], string],
+      string,
+      string,
+    ]
 
   const activeFilter = (id: string | undefined) =>
     ['==', ['get', 'entryId'], id ?? ''] as ['==', ['get', string], string]
@@ -98,6 +110,19 @@
         layout,
         paint: { 'line-color': '#000000', 'line-width': 16, 'line-opacity': 0 },
       })
+      // Photo markers above everything; active entry's photos outlined in red.
+      m.addSource('photos', { type: 'geojson', data: photosToGeoJson([]), promoteId: 'mediaId' })
+      m.addLayer({
+        id: 'photos',
+        type: 'circle',
+        source: 'photos',
+        paint: {
+          'circle-radius': ['case', ['boolean', ['feature-state', 'hover'], false], 7, 5],
+          'circle-color': '#ffffff',
+          'circle-stroke-width': 2.5,
+          'circle-stroke-color': photoStroke(undefined),
+        },
+      })
       setupInteraction(m)
       ready = true
     })
@@ -109,6 +134,27 @@
     }
   })
 
+  type Hit =
+    | { kind: 'photo'; entryId: string; mediaId: string }
+    | { kind: 'track'; entryId: string }
+    | undefined
+
+  /** What's under the pointer. Photos win over tracks. */
+  function hitTest(m: MapLibreMap, e: MapMouseEvent): Hit {
+    const features = m.queryRenderedFeatures(e.point, { layers: ['photos', 'tracks-hit'] })
+    const photo = features.find((f) => f.layer.id === 'photos')
+    if (photo) {
+      const { entryId, mediaId } = photo.properties as { entryId: string; mediaId: string }
+      return { kind: 'photo', entryId, mediaId }
+    }
+    const track = features.find((f) => f.layer.id === 'tracks-hit')
+    return track ? { kind: 'track', entryId: track.properties.entryId as string } : undefined
+  }
+
+  function findMedia(entryId: string, mediaId: string): MediaItem | undefined {
+    return entries.find((e) => e.id === entryId)?.media.find((m) => m.id === mediaId)
+  }
+
   function setupInteraction(m: MapLibreMap) {
     const popup = new Popup({
       closeButton: false,
@@ -116,37 +162,57 @@
       offset: 12,
       className: 'track-popup',
     })
-    let hovered: string | undefined
+    let hoverKey: string | undefined
+    let hoverState: { source: string; id: string } | undefined
 
-    const setHover = (id: string | undefined) => {
-      if (id === hovered) return
-      if (hovered) m.setFeatureState({ source: 'tracks', id: hovered }, { hover: false })
-      hovered = id
-      if (id) m.setFeatureState({ source: 'tracks', id }, { hover: true })
+    const setHoverState = (next: { source: string; id: string } | undefined) => {
+      if (hoverState) m.setFeatureState(hoverState, { hover: false })
+      hoverState = next
+      if (next) m.setFeatureState(next, { hover: true })
     }
 
-    m.on('mousemove', 'tracks-hit', (e: MapLayerMouseEvent) => {
-      const id = e.features?.[0]?.properties?.entryId as string | undefined
-      setHover(id)
-      m.getCanvas().style.cursor = id ? 'pointer' : ''
-      const title = entries.find((entry) => entry.id === id)?.title
-      if (title) {
+    const showPhotoPopup = (item: MediaItem, at: MapMouseEvent['lngLat']) => {
+      const img = document.createElement('img')
+      img.alt = item.fileName
+      img.className = 'popup-thumb'
+      popup.setLngLat(at).setDOMContent(img).addTo(m)
+      thumbUrl(item).then((url) => (img.src = url), () => img.remove())
+    }
+
+    m.on('mousemove', (e) => {
+      const hit = hitTest(m, e)
+      const key = hit && (hit.kind === 'photo' ? `p:${hit.mediaId}` : `t:${hit.entryId}`)
+      m.getCanvas().style.cursor = hit ? 'pointer' : ''
+      if (key !== hoverKey) {
+        hoverKey = key
+        if (hit?.kind === 'photo') {
+          setHoverState({ source: 'photos', id: hit.mediaId })
+          const item = findMedia(hit.entryId, hit.mediaId)
+          if (item) showPhotoPopup(item, e.lngLat)
+          else popup.remove()
+          return
+        }
+        setHoverState(hit ? { source: 'tracks', id: hit.entryId } : undefined)
+        if (!hit) popup.remove()
+      }
+      if (hit?.kind === 'track') {
+        const title = entries.find((entry) => entry.id === hit.entryId)?.title
         // setText: titles come from untrusted bundles.
-        popup.setLngLat(e.lngLat).setText(title).addTo(m)
-      } else {
-        popup.remove()
+        if (title) popup.setLngLat(e.lngLat).setText(title).addTo(m)
+        else popup.remove()
       }
     })
 
-    m.on('mouseleave', 'tracks-hit', () => {
-      setHover(undefined)
-      m.getCanvas().style.cursor = ''
+    m.getCanvas().addEventListener('mouseleave', () => {
+      hoverKey = undefined
+      setHoverState(undefined)
       popup.remove()
     })
 
-    m.on('click', 'tracks-hit', (e: MapLayerMouseEvent) => {
-      const id = e.features?.[0]?.properties?.entryId as string | undefined
-      if (id) onSelect(id)
+    m.on('click', (e) => {
+      const hit = hitTest(m, e)
+      if (hit?.kind === 'photo') onPhotoSelect(hit.entryId, hit.mediaId)
+      else if (hit?.kind === 'track') onSelect(hit.entryId)
     })
   }
 
@@ -164,11 +230,23 @@
     if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 800 })
   })
 
+  // Same trick for photos: redraw only when some entry's media list changes.
+  let drawnMedia: MediaItem[][] = []
+
+  $effect(() => {
+    if (!ready || !map) return
+    const media = entries.map((e) => e.media)
+    if (media.length === drawnMedia.length && media.every((m, i) => m === drawnMedia[i])) return
+    drawnMedia = media
+    map.getSource<GeoJSONSource>('photos')?.setData(photosToGeoJson(entries))
+  })
+
   $effect(() => {
     if (!ready || !map) return
     const filter = activeFilter(activeId)
     map.setFilter('active-track-casing', filter)
     map.setFilter('active-track-line', filter)
+    map.setPaintProperty('photos', 'circle-stroke-color', photoStroke(activeId))
   })
 
   // Keep the active track in view: if it isn't fully visible, fit it (after it settles).
@@ -215,5 +293,13 @@
 
   .map :global(.track-popup .maplibregl-popup-tip) {
     display: none;
+  }
+
+  .map :global(.track-popup .popup-thumb) {
+    display: block;
+    max-width: 10rem;
+    max-height: 10rem;
+    margin: -0.1rem -0.4rem;
+    border-radius: 4px;
   }
 </style>

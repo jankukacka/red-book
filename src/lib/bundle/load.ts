@@ -1,6 +1,7 @@
+import { decodeImage, makeThumb } from '../media/image'
 import { buildEntry } from '../model/entry'
-import { parseManifest } from '../model/manifest'
-import type { Diary, Entry } from '../model/types'
+import { parseManifest, type ManifestMedia } from '../model/manifest'
+import type { Diary, Entry, MediaItem } from '../model/types'
 import { BundleError, openZipBundle, type Bundle } from './zip'
 
 const MAX_MANIFEST_BYTES = 1 << 20 // 1 MB
@@ -13,12 +14,17 @@ export interface LoadResult {
   warnings: string[]
 }
 
+/**
+ * Open a diary zip. On success the bundle stays open: media is read lazily from it.
+ * (A BlobReader holds no OS resources, so there is nothing to leak.)
+ */
 export async function loadDiaryFromZip(blob: Blob): Promise<LoadResult> {
   const bundle = await openZipBundle(blob)
   try {
     return await loadDiary(bundle)
-  } finally {
+  } catch (e) {
     await bundle.close()
+    throw e
   }
 }
 
@@ -35,6 +41,7 @@ export async function loadDiary(bundle: Bundle): Promise<LoadResult> {
   const entries: Entry[] = []
   const warnings: string[] = []
   for (const m of manifest.entries) {
+    const label = `Entry "${m.title || m.id}"`
     try {
       const gpx = await bundle.readText(m.track, MAX_GPX_BYTES)
       let text: string | undefined
@@ -42,12 +49,24 @@ export async function loadDiary(bundle: Bundle): Promise<LoadResult> {
         try {
           text = await bundle.readText(m.text, MAX_TEXT_BYTES)
         } catch (e) {
-          warnings.push(`Entry "${m.title ?? m.id}": text not loaded (${message(e)})`)
+          warnings.push(`${label}: text not loaded (${message(e)})`)
         }
       }
-      entries.push(buildEntry({ id: m.id, title: m.title, gpx, trackSource: m.track, text }))
+      const media: MediaItem[] = []
+      for (const x of m.media ?? []) {
+        if (x.type !== 'photo') {
+          warnings.push(`${label}: skipped ${x.type} "${x.id}" (not supported by this version)`)
+        } else if (!bundle.has(x.file)) {
+          warnings.push(`${label}: photo "${x.id}" missing from the bundle`)
+        } else {
+          media.push(mediaFromBundle(bundle, x))
+        }
+      }
+      entries.push(
+        buildEntry({ id: m.id, title: m.title, gpx, trackSource: m.track, text, media }),
+      )
     } catch (e) {
-      warnings.push(`Entry "${m.title ?? m.id}" skipped: ${message(e)}`)
+      warnings.push(`${label} skipped: ${message(e)}`)
     }
   }
 
@@ -59,6 +78,33 @@ export async function loadDiary(bundle: Bundle): Promise<LoadResult> {
       entries,
     },
     warnings,
+  }
+}
+
+function mediaFromBundle(bundle: Bundle, x: ManifestMedia): MediaItem {
+  const loadFile = () => bundle.readBlob(x.file)
+  const thumbPath = x.thumb
+  return {
+    id: x.id,
+    type: 'photo',
+    fileName: x.fileName ?? x.file.split('/').pop() ?? x.id,
+    width: x.width,
+    height: x.height,
+    time: x.time ? Date.parse(x.time) : undefined,
+    position: x.position,
+    placement: x.position ? x.placement : undefined,
+    loadFile,
+    loadThumb:
+      thumbPath && bundle.has(thumbPath)
+        ? () => bundle.readBlob(thumbPath)
+        : async () => {
+            const bitmap = await decodeImage(await loadFile())
+            try {
+              return (await makeThumb(bitmap)).blob
+            } finally {
+              bitmap.close()
+            }
+          },
   }
 }
 

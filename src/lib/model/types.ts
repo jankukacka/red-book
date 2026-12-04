@@ -26,7 +26,35 @@ export interface TrackStats {
 /** [west, south, east, north] */
 export type Bounds = [number, number, number, number]
 
-/** One diary entry: one GPX track, its text (+ later media). */
+export interface LatLon {
+  lat: number
+  lon: number
+}
+
+/** How a photo's position was found: EXIF GPS, or its time matched against the track. */
+export type Placement = 'gps' | 'time'
+
+/** A photo (videos later) belonging to an entry. */
+export interface MediaItem {
+  /** Unique within the diary; used for file names in the bundle. */
+  id: string
+  type: 'photo'
+  /** Original file name, for display. */
+  fileName: string
+  width?: number
+  height?: number
+  /** When taken, epoch ms. */
+  time?: number
+  /** Missing → not shown on the map (text only). */
+  position?: LatLon
+  placement?: Placement
+  /** Full image. Lazy: bundles are read on demand. */
+  loadFile: () => Promise<Blob>
+  /** Small JPEG thumbnail. */
+  loadThumb: () => Promise<Blob>
+}
+
+/** One diary entry: one GPX track, its text and media. */
 export interface Entry {
   id: string
   title: string
@@ -39,6 +67,8 @@ export interface Entry {
   bounds: Bounds
   /** Diary text, Markdown. Untrusted: always render sanitized. */
   text?: string
+  /** Photos, in time order (untimed last). */
+  media: MediaItem[]
 }
 
 export interface Diary {

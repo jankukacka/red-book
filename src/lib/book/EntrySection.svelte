@@ -4,6 +4,7 @@
   import type { EntryActions } from './actions'
   import { autosize } from './autosize'
   import { renderMarkdown } from './markdown'
+  import MediaThumb from '../media/MediaThumb.svelte'
 
   let {
     entry,
@@ -28,6 +29,15 @@
 
   function remove() {
     if (confirm(`Remove "${entry.title}" from the diary?`)) actions.removeEntry(entry.id)
+  }
+
+  // Only exists in edit mode.
+  let photoInput = $state<HTMLInputElement>()
+
+  function onPhotosChosen() {
+    if (!photoInput) return
+    if (photoInput.files?.length) actions.addPhotos(entry.id, Array.from(photoInput.files))
+    photoInput.value = ''
   }
 </script>
 
@@ -91,6 +101,53 @@
       aria-label="Entry text"
       oninput={(e) => actions.updateEntry(entry.id, { text: e.currentTarget.value })}
     ></textarea>
+
+    <div class="photos">
+      <div class="photos-header">
+        <span>Photos{entry.media.length ? ` (${entry.media.length})` : ''}</span>
+        <button type="button" onclick={() => photoInput?.click()}>Add photos…</button>
+        <input
+          bind:this={photoInput}
+          type="file"
+          accept="image/*,.heic,.heif"
+          multiple
+          hidden
+          onchange={onPhotosChosen}
+        />
+      </div>
+      {#if entry.media.length > 0}
+        <ul class="tray">
+          {#each entry.media as item (item.id)}
+            <li>
+              <button
+                type="button"
+                class="tile"
+                title={item.fileName}
+                onclick={() => actions.openMedia(entry.id, item.id)}
+              >
+                <MediaThumb {item} alt={item.fileName} />
+              </button>
+              <span
+                class="badge"
+                class:off-map={!item.position}
+                title={item.placement === 'gps'
+                  ? 'On the map (GPS)'
+                  : item.placement === 'time'
+                    ? 'On the map (matched by time)'
+                    : 'Not on the map: no GPS and no matching time'}
+                >{item.placement === 'gps' ? '📍' : item.placement === 'time' ? '🕒' : '—'}</span
+              >
+              <button
+                type="button"
+                class="remove"
+                title="Remove photo"
+                onclick={() => actions.removeMedia(entry.id, item.id)}>✕</button
+              >
+            </li>
+          {/each}
+        </ul>
+      {/if}
+    </div>
   {:else if html}
     <div class="text">{@html html}</div>
   {/if}
@@ -216,6 +273,97 @@
     font-size: 0.9rem;
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
+  }
+
+  .photos {
+    margin-top: 1rem;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+  }
+
+  .photos-header {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    color: var(--text-muted);
+  }
+
+  .photos-header button {
+    font: inherit;
+    padding: 0.25rem 0.7rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .photos-header button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+  }
+
+  .tray {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
+    gap: 0.4rem;
+    margin: 0.6rem 0 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .tray li {
+    position: relative;
+    aspect-ratio: 1;
+  }
+
+  .tile {
+    display: block;
+    width: 100%;
+    height: 100%;
+    padding: 0;
+    border: none;
+    border-radius: 4px;
+    overflow: hidden;
+    cursor: zoom-in;
+    background: var(--border);
+  }
+
+  .badge {
+    position: absolute;
+    left: 0.2rem;
+    bottom: 0.2rem;
+    padding: 0 0.25rem;
+    font-size: 0.75rem;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.85);
+    pointer-events: auto;
+  }
+
+  .badge.off-map {
+    color: var(--text-muted);
+  }
+
+  .remove {
+    position: absolute;
+    top: 0.2rem;
+    right: 0.2rem;
+    width: 1.4rem;
+    height: 1.4rem;
+    padding: 0;
+    font-size: 0.7rem;
+    border: none;
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.55);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+
+  .tray li:hover .remove,
+  .remove:focus-visible {
+    opacity: 1;
   }
 
   .text {

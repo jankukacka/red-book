@@ -58,8 +58,8 @@ diary.zip
   manifest.json          # format, schemaVersion, diary metadata, entries
   entries/<entryId>.md   # entry text (Markdown)
   tracks/<entryId>.gpx   # original GPX
-  media/<mediaId>.<ext>  # (slice 4) original or resized photo/video
-  thumbs/<mediaId>.webp  # (slice 4) thumbnails, generated at export
+  media/<mediaId>.jpg    # photo, max 2560 px longest side
+  thumbs/<mediaId>.jpg   # thumbnail, max 480 px
 ```
 
 `manifest.json` as implemented (`src/lib/model/manifest.ts`):
@@ -72,10 +72,31 @@ diary.zip
   "title": "Across Šumava",
   "description": "optional",
   "entries": [
-    { "id": "day-1", "title": "optional, overrides GPX name", "track": "tracks/day-1.gpx", "text": "entries/day-1.md" }
+    {
+      "id": "day-1",
+      "title": "optional, overrides GPX name",
+      "track": "tracks/day-1.gpx",
+      "text": "entries/day-1.md",
+      "media": [
+        {
+          "id": "img-2034",
+          "type": "photo",
+          "file": "media/img-2034.jpg",
+          "thumb": "thumbs/img-2034.jpg",
+          "fileName": "IMG_2034.JPG",
+          "width": 2560, "height": 1920,
+          "time": "2024-06-14T09:12:44.000Z",
+          "position": { "lat": 48.91, "lon": 13.88 },
+          "placement": "gps"
+        }
+      ]
+    }
   ]
 }
 ```
+
+- Media fields other than `id`, `type`, `file` are optional. No `position` → the photo is not on the map. Media ids are unique across the whole diary.
+- Unknown media `type` (e.g. `video` in a newer bundle) is skipped with a warning, not rejected. A missing `thumb` is generated on the fly.
 
 - Validated on load (valibot). Unknown fields are ignored, so v1 can gain optional fields without a version bump. A higher `schemaVersion` than the app knows is rejected with "update the app".
 - File locations are explicit paths in the manifest, not derived from ids, so hand-made bundles can keep original file names. Paths must be relative, with no `..`.
@@ -96,7 +117,8 @@ diary.zip
 - MapLibre GL JS. Tiles: OpenFreeMap (no API key). Tile source kept configurable.
 - Own small GPX parser (`src/lib/model/gpx.ts`) and stats (haversine, elevation with a noise threshold). Turf.js when we need nearest point / simplify.
 - `@zip.js/zip.js` (lazy read and streaming write of large zips).
-- `exifr` (photo GPS and time), thumbnails via `createImageBitmap` + `OffscreenCanvas` in a worker.
+- `heic-to` for HEIC on non-Safari browsers (lazy-loaded).
+- `exifr` (photo GPS and time). Thumbnails and export resize via `createImageBitmap` + `OffscreenCanvas` (main thread for now, 3 at a time; move to a worker if it gets sluggish).
 - `markdown-it` + DOMPurify. Bundles from others are untrusted, so always sanitize.
 - OPFS + IndexedDB for in-progress work and remembering opened diaries.
 - Vitest (unit), Playwright (e2e, later).
@@ -111,13 +133,15 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 1. ✅ **GPX on the map.** Open one or more GPX files directly (no bundle yet). Draw the tracks, fit the bounds, list the entries in the book panel with date and stats.
 2. ✅ **Bundle v1, read.** Manifest schema + validation, open a zip, render entry Markdown in the book.
 3. ✅ **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
-4. **Photos.** Import, EXIF/time placement, thumbnails, map markers, embedded strips, lightbox.
+4. **Photos.**
+   - 4a ✅ Add photos to an entry (edit mode), EXIF GPS/time placement, thumbnails, map markers (hover preview, click → lightbox), lightbox (←/→, click to zoom), bundle read/write with resize.
+   - 4b Embed photos in the text (`![caption](media:id)`, consecutive → strip), insert from the tray, browse from strips.
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
 6. ✅ **Map ↔ book linking.** Scrolling highlights the active entry (map + heading bar). Click a track to scroll to its entry. Hover shows the title. The map follows the active track when it's out of view.
 7. **Multiple diaries.** Open several zips, overlay them with a colour per diary, switch between them.
 8. **Persistence & PWA.** Remember opened diaries and drafts (OPFS/IndexedDB), offline, Cloudflare deploy.
 
-Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `HttpRangeReader`), photo resize on export, 3D terrain fly-along.
+Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `HttpRangeReader`), 3D terrain fly-along, camera clock offset, drop photos on the diary to auto-assign them to entries by time/position, decode photos in a Web Worker (HEIC is slow on the main thread).
 
 ## Decisions log
 
@@ -139,6 +163,12 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-04: The book marks the active entry with a red bar beside its heading.
 - 2026-12-04: Clicking a track smooth-scrolls the book to its entry; the scrollspy then makes it active, so there's one source of truth for "active". Hovering a track darkens it and shows its title. The hit area is wider than the line.
 - 2026-12-04: The map follows the active entry only if its track isn't fully in view, after 400 ms of no change (so smooth scrolling through several entries doesn't make the map jump) and never while the map is moving. Typing doesn't move the map.
+- 2026-12-04: Photos are added per entry ("Add photos…" in edit mode). The tray shows each photo's placement: 📍 GPS, 🕒 matched by time, — not on the map.
+- 2026-12-04: Time matching interpolates between track points (also across pauses). Photos up to 30 min before the start / after the end snap to the track's ends; further away → not placed. EXIF times without a time zone offset are assumed to be in the browser's local zone. A camera clock offset setting may come later.
+- 2026-12-04: Thumbnails are JPEG, not WebP (Safari can't encode WebP from canvas). Export keeps the original bytes if a photo is already a JPEG ≤ 2560 px (keeps EXIF and quality), otherwise re-encodes it (EXIF is dropped, but time/position live in the manifest).
+- 2026-12-04: Bundle media is read lazily from the open zip; the zip reader stays open while the diary is open. The whole export is still built in memory.
+- 2026-12-04: HEIC (iPhone) support: the browser decoder is tried first (Safari reads HEIC natively). Otherwise `heic-to` (libheif compiled to JS, CSP-safe build, LGPL-3.0) is loaded on first use as a separate ~3 MB chunk (~0.8 MB gzipped). HEIC is detected by its `ftyp` header. Each HEIC is converted once on import to the export JPEG (≤ 2560 px), so viewing and export never decode HEIC again. EXIF/GPS come from exifr, which reads HEIC.
+- 2026-12-04: Clicking a photo on the map opens the lightbox browsing all photos of that entry. Photo markers take priority over tracks for hover and click.
 - 2026-12-03: Nothing is saved automatically yet. "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions
