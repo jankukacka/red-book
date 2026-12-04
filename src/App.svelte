@@ -2,9 +2,12 @@
   import MapView from './lib/map/MapView.svelte'
   import BookPanel from './lib/book/BookPanel.svelte'
   import type { BookActions } from './lib/book/actions'
+  import { scrollSpy } from './lib/book/scrollspy'
   import { diary } from './lib/state/diary.svelte'
 
   let dragging = $state(false)
+  /** Entry at the reading line of the book; highlighted on the map. */
+  let activeEntryId = $state<string | undefined>()
 
   const DISCARD = 'This diary has changes that are not exported. Discard them?'
 
@@ -70,15 +73,16 @@
 
 <main class="layout">
   <section class="map-pane">
-    <MapView entries={diary.current?.entries ?? []} />
+    <MapView entries={diary.current?.entries ?? []} activeId={activeEntryId} />
   </section>
-  <section class="book-pane">
+  <section class="book-pane" use:scrollSpy={{ onChange: (id) => (activeEntryId = id) }}>
     <BookPanel
       diary={diary.current}
       messages={diary.messages}
       loading={diary.loading}
       editing={diary.editing}
       dirty={diary.dirty}
+      activeId={activeEntryId}
       {actions}
     />
   </section>

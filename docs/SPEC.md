@@ -113,7 +113,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 3. ✅ **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
 4. **Photos.** Import, EXIF/time placement, thumbnails, map markers, embedded strips, lightbox.
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
-6. **Map ↔ book linking.** Scroll sync and highlighting.
+6. **Map ↔ book linking.** ✅ Book → map: the active entry is highlighted while scrolling. Still to do: map → book (click a track to scroll to its entry), and maybe pan the map to the active track.
 7. **Multiple diaries.** Open several zips, overlay them with a colour per diary, switch between them.
 8. **Persistence & PWA.** Remember opened diaries and drafts (OPFS/IndexedDB), offline, Cloudflare deploy.
 
@@ -133,6 +133,9 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-03: Editing is an "Edit" toggle on the same page. Diary title and description, entry titles and text become inputs in place. Entries can be reordered (↑/↓) and removed. Text editor is a plain Markdown textarea that grows with its content.
 - 2026-12-03: Entry ids are readable slugs (from the GPX file name for new entries, unique within the diary). Export writes `tracks/<id>.gpx` (the original GPX, byte for byte) and `entries/<id>.md` (only if there is text). Entry titles are always written to the manifest.
 - 2026-12-03: Export = in-memory zip + browser download, named after the diary title. Streaming to disk (`showSaveFilePicker`) waits until media makes bundles big.
+- 2026-12-03: Photo placement (slice 4): EXIF GPS if present, else match the photo time to the track timestamps. Older trips may only have hand-drawn GPX without times, and photos without GPS. Those photos belong to the entry text only and are not shown on the map. No manual placing on the map for now.
+- 2026-12-03: Photos are shrunk on export to max 2560 px on the longest side, so portrait photos don't end up huge.
+- 2026-12-03: Map shows all tracks in grey; the active entry is red and drawn on top. Active = the entry at the reading line near the top of the book pane (scrollspy, like a docs side nav). At the bottom of the book, the last entry is active.
 - 2026-12-03: Nothing is saved automatically yet. "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions

@@ -4,10 +4,13 @@
   import { onMount } from 'svelte'
   import type { Entry, Track } from '../model/types'
   import { unionBounds } from '../model/stats'
-  import { MAP_STYLE_URL, TRACK_COLOR } from './config'
+  import { ACTIVE_TRACK_COLOR, MAP_STYLE_URL, TRACK_COLOR } from './config'
   import { tracksToGeoJson } from './geojson'
 
-  let { entries }: { entries: Entry[] } = $props()
+  let { entries, activeId }: { entries: Entry[]; activeId: string | undefined } = $props()
+
+  const activeFilter = (id: string | undefined) =>
+    ['==', ['get', 'entryId'], id ?? ''] as ['==', ['get', string], string]
 
   let container: HTMLDivElement
   let map: MapLibreMap | undefined
@@ -25,19 +28,38 @@
 
     m.on('load', () => {
       m.addSource('tracks', { type: 'geojson', data: tracksToGeoJson([]) })
+      const layout = { 'line-join': 'round', 'line-cap': 'round' } as const
+      // All tracks in grey…
       m.addLayer({
         id: 'tracks-casing',
         type: 'line',
         source: 'tracks',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': '#ffffff', 'line-width': 7, 'line-opacity': 0.85 },
+        layout,
+        paint: { 'line-color': '#ffffff', 'line-width': 6, 'line-opacity': 0.8 },
       })
       m.addLayer({
         id: 'tracks-line',
         type: 'line',
         source: 'tracks',
-        layout: { 'line-join': 'round', 'line-cap': 'round' },
-        paint: { 'line-color': TRACK_COLOR, 'line-width': 3.5 },
+        layout,
+        paint: { 'line-color': TRACK_COLOR, 'line-width': 3, 'line-opacity': 0.85 },
+      })
+      // …and the active one again on top, in red.
+      m.addLayer({
+        id: 'active-track-casing',
+        type: 'line',
+        source: 'tracks',
+        layout,
+        filter: activeFilter(undefined),
+        paint: { 'line-color': '#ffffff', 'line-width': 8 },
+      })
+      m.addLayer({
+        id: 'active-track-line',
+        type: 'line',
+        source: 'tracks',
+        layout,
+        filter: activeFilter(undefined),
+        paint: { 'line-color': ACTIVE_TRACK_COLOR, 'line-width': 4.5 },
       })
       ready = true
     })
@@ -58,6 +80,13 @@
     map.getSource<GeoJSONSource>('tracks')?.setData(tracksToGeoJson(entries))
     const bounds = unionBounds(entries.map((e) => e.bounds))
     if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 800 })
+  })
+
+  $effect(() => {
+    if (!ready || !map) return
+    const filter = activeFilter(activeId)
+    map.setFilter('active-track-casing', filter)
+    map.setFilter('active-track-line', filter)
   })
 </script>
 

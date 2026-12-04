@@ -7,12 +7,15 @@
 
   let {
     entry,
+    active,
     editing,
     isFirst,
     isLast,
     actions,
   }: {
     entry: Entry
+    /** Highlighted on the map right now. */
+    active: boolean
     editing: boolean
     isFirst: boolean
     isLast: boolean
@@ -28,41 +31,43 @@
   }
 </script>
 
-<section class="entry" class:editing>
-  <div class="meta">
-    {#if stats.startTime !== undefined}
-      <p class="date">{formatDate(stats.startTime)}</p>
-    {/if}
+<section class="entry" class:editing class:active data-entry-id={entry.id}>
+  <div class="heading">
+    <div class="meta">
+      {#if stats.startTime !== undefined}
+        <p class="date">{formatDate(stats.startTime)}</p>
+      {/if}
+      {#if editing}
+        <div class="entry-tools">
+          <button
+            type="button"
+            title="Move up"
+            disabled={isFirst}
+            onclick={() => actions.moveEntry(entry.id, -1)}>↑</button
+          >
+          <button
+            type="button"
+            title="Move down"
+            disabled={isLast}
+            onclick={() => actions.moveEntry(entry.id, 1)}>↓</button
+          >
+          <button type="button" title="Remove entry" onclick={remove}>✕</button>
+        </div>
+      {/if}
+    </div>
+
     {#if editing}
-      <div class="entry-tools">
-        <button
-          type="button"
-          title="Move up"
-          disabled={isFirst}
-          onclick={() => actions.moveEntry(entry.id, -1)}>↑</button
-        >
-        <button
-          type="button"
-          title="Move down"
-          disabled={isLast}
-          onclick={() => actions.moveEntry(entry.id, 1)}>↓</button
-        >
-        <button type="button" title="Remove entry" onclick={remove}>✕</button>
-      </div>
+      <input
+        class="title-input"
+        value={entry.title}
+        placeholder={entry.track.name ?? 'Entry title'}
+        aria-label="Entry title"
+        oninput={(e) => actions.updateEntry(entry.id, { title: e.currentTarget.value })}
+      />
+    {:else}
+      <h2>{entry.title || entry.track.name || 'Untitled entry'}</h2>
     {/if}
   </div>
-
-  {#if editing}
-    <input
-      class="title-input"
-      value={entry.title}
-      placeholder={entry.track.name ?? 'Entry title'}
-      aria-label="Entry title"
-      oninput={(e) => actions.updateEntry(entry.id, { title: e.currentTarget.value })}
-    />
-  {:else}
-    <h2>{entry.title || entry.track.name || 'Untitled entry'}</h2>
-  {/if}
 
   <ul class="stats">
     <li title="Distance">{formatDistance(stats.distanceM)}</li>
@@ -95,6 +100,28 @@
   .entry {
     padding: 2rem 0;
     border-top: 1px solid var(--border);
+  }
+
+  .heading {
+    position: relative;
+  }
+
+  /* Red bar beside the heading of the entry highlighted on the map. */
+  .heading::before {
+    content: '';
+    position: absolute;
+    left: -1.25rem;
+    top: 0.15rem;
+    bottom: 0.6rem;
+    width: 3px;
+    border-radius: 2px;
+    background: var(--accent);
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+
+  .entry.active .heading::before {
+    opacity: 1;
   }
 
   .meta {

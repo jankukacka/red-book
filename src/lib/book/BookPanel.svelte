@@ -11,12 +11,14 @@
     loading,
     editing,
     dirty,
+    activeId,
     actions,
   }: {
     diary: Diary | undefined
     messages: string[]
     loading: boolean
     editing: boolean
+    activeId: string | undefined
     dirty: boolean
     actions: BookActions
   } = $props()
@@ -103,6 +105,7 @@
   {#each entries as entry, i (entry.id)}
     <EntrySection
       {entry}
+      active={entry.id === activeId}
       {editing}
       {actions}
       isFirst={i === 0}
