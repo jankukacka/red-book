@@ -43,7 +43,11 @@ Single app. Viewing and editing share the same layout. Editing = the viewer plus
 |                           |  Entry 2 — …              |
 |                           |  (scrollable "book")      |
 +---------------------------+---------------------------+
+| RED BOOK                  status  Open Edit Export ✕  |
++-------------------------------------------------------+
 ```
+
+A slim app bar spans the bottom of the page: name on the left, status and actions on the right.
 
 - **Left half: map.** All tracks of the loaded diaries. Media with a position shown as markers. Click a marker → open the media in the lightbox.
 - **Right half: book.** One continuous scrollable page, no paging. Book-like typography. One section per entry: heading, date, stats (distance, elevation gain, duration), then the text with embedded thumbnail strips.
@@ -175,6 +179,7 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-04: Photos in text: Markdown renders `media:` images as `<img>` placeholders without `src` (DOMPurify also strips any `src`); the book fills them with thumbnails. Other image URLs render as their alt text, never loaded. Unknown ids show a hatched "missing" box.
 - 2026-12-04: Layout: a paragraph containing only photos is a horizontal strip (9rem high, scrolls sideways). Photos inside a sentence are small inline thumbnails. To make one strip, put the references on the same line or consecutive lines; a blank line starts a new strip.
 - 2026-12-04: Lightbox from the text browses the photos in the text, in text order. From a map marker or the tray it browses all of the entry's photos.
+- 2026-12-04: Photo captions are the alt text in the entry text (`![caption](media:id)`); the text is their only source (not copied into the manifest, so they can't drift apart). The lightbox shows a photo's caption however it was opened (text, map, tray). Used several times → first non-empty caption. Map-only photos have no caption.
 - 2026-12-04: The tray has ⤓ "insert at cursor" (last caret position in the textarea, or the end). Placed right after another photo it joins that strip; otherwise it starts its own paragraph. "Aa" marks photos used in the text. Removing a photo also removes its references from the text (asks first if it's used).
 - 2026-12-04: Deploy: Cloudflare Workers Builds (assets-only Worker, no script) builds and deploys `master` on push via `npx wrangler deploy`; `wrangler` is a devDependency to pin its version and to preview `_headers` locally (`wrangler dev`). **A push publishes.** CSP ships as `Content-Security-Policy-Report-Only` until a clean smoke test on the live site, then switches to enforcing (checklist in `docs/DEPLOY.md`).
 - 2026-12-04: Autosave to IndexedDB, 800 ms after the last change (export saves immediately). Stored: diary JSON (texts, titles, media metadata), each entry's GPX, photos added since opening, and the zip the diary was opened from. Photos from that zip are referenced by path, not copied. Blobs are only written when they changed; blobs of removed entries/photos are deleted. On startup the diary is restored, including "Not exported" status. Closing the diary deletes the saved copy (asks first if not exported). Leaving the page only warns while a save is still pending. The browser is asked for persistent storage on the first real edit.

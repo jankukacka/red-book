@@ -8,70 +8,23 @@
   let {
     diary,
     messages,
-    loading,
-    busy,
     editing,
-    dirty,
     activeId,
     actions,
   }: {
     diary: Diary | undefined
     messages: string[]
-    loading: boolean
-    /** Progress text of long-running work; disables export meanwhile. */
-    busy: string | undefined
     editing: boolean
     activeId: string | undefined
-    dirty: boolean
     actions: BookActions
   } = $props()
 
-  let input: HTMLInputElement
-
   const entries = $derived(diary?.entries ?? [])
   const totalDistance = $derived(entries.reduce((sum, e) => sum + e.stats.distanceM, 0))
-
-  function onChange() {
-    if (input.files?.length) actions.openFiles(Array.from(input.files))
-    input.value = ''
-  }
 </script>
 
 <article class="book">
   <header>
-    <div class="toolbar">
-      <span class="app-name">Red Book</span>
-      <div class="buttons">
-        {#if busy}
-          <span class="busy">{busy}</span>
-        {:else if dirty}
-          <span
-            class="dirty"
-            title="Your changes are saved in this browser, but not in a zip yet. Export to share or back them up."
-            >Not exported</span
-          >
-        {/if}
-        <button type="button" onclick={() => input.click()} disabled={loading}>
-          {loading ? 'Opening…' : editing ? 'Add GPX…' : 'Open…'}
-        </button>
-        {#if diary}
-          <button type="button" class:active={editing} onclick={actions.toggleEditing}>
-            {editing ? 'Done' : 'Edit'}
-          </button>
-          <button type="button" onclick={actions.exportDiary} disabled={!!busy}>Export</button>
-          <button type="button" onclick={actions.closeDiary}>Close</button>
-        {/if}
-      </div>
-      <input
-        bind:this={input}
-        type="file"
-        accept=".gpx,.zip"
-        multiple
-        hidden
-        onchange={onChange}
-      />
-    </div>
-
     {#if diary}
       {#if editing}
         <input
@@ -136,51 +89,11 @@
   .book {
     max-width: 42rem;
     margin: 0 auto;
-    padding: 1.5rem 2.5rem 6rem;
+    padding: 2.5rem 2.5rem 6rem;
   }
 
   header {
     margin-bottom: 1.5rem;
-  }
-
-  .toolbar {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 1rem;
-    margin-bottom: 2rem;
-    font-family: var(--font-ui);
-  }
-
-  .buttons {
-    display: flex;
-    align-items: center;
-    gap: 0.4rem;
-  }
-
-  .app-name {
-    font-size: 0.8rem;
-    font-weight: 600;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--accent);
-  }
-
-  .dirty {
-    margin-right: 0.4rem;
-    font-size: 0.8rem;
-    color: var(--text-muted);
-  }
-
-  .busy {
-    margin-right: 0.4rem;
-    font-size: 0.8rem;
-    color: var(--text-muted);
-  }
-
-  .dirty::before {
-    content: '● ';
-    color: #d08a1e;
   }
 
   h1,
@@ -226,37 +139,6 @@
     font-family: var(--font-ui);
     font-size: 0.9rem;
     color: var(--text-muted);
-  }
-
-  button {
-    font-family: var(--font-ui);
-    font-size: 0.9rem;
-    padding: 0.35rem 0.8rem;
-    border: 1px solid var(--border);
-    border-radius: 6px;
-    background: #fff;
-    color: var(--text);
-    cursor: pointer;
-  }
-
-  button:hover:not(:disabled) {
-    border-color: var(--accent);
-    color: var(--accent);
-  }
-
-  button.active {
-    background: var(--accent);
-    border-color: var(--accent);
-    color: #fff;
-  }
-
-  button.active:hover {
-    color: #fff;
-  }
-
-  button:disabled {
-    cursor: progress;
-    opacity: 0.7;
   }
 
   .messages {

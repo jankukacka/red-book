@@ -1,5 +1,22 @@
 import { describe, expect, it } from 'vitest'
-import { insertMediaRef, mediaRef, referencedMediaIds, removeMediaRefs } from './mediaRefs'
+import {
+  insertMediaRef,
+  mediaCaptions,
+  mediaRef,
+  referencedMediaIds,
+  removeMediaRefs,
+} from './mediaRefs'
+
+describe('mediaCaptions', () => {
+  it('maps ids to the first non-empty caption', () => {
+    const text = 'Start ![](media:a) ![Summit \\*finally\\*](media:b)\n\n![  ](media:a) ![Lake](media:a)'
+    expect([...mediaCaptions(text)]).toEqual([
+      ['b', 'Summit *finally*'],
+      ['a', 'Lake'],
+    ])
+    expect(mediaCaptions(undefined).size).toBe(0)
+  })
+})
 
 describe('referencedMediaIds', () => {
   it('finds ids in order, once each', () => {

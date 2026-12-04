@@ -1,28 +1,33 @@
 <script lang="ts">
   import MapView from './lib/map/MapView.svelte'
   import BookPanel from './lib/book/BookPanel.svelte'
+  import Toolbar from './lib/book/Toolbar.svelte'
   import type { BookActions } from './lib/book/actions'
   import { scrollSpy } from './lib/book/scrollspy'
   import { diary } from './lib/state/diary.svelte'
   import { onMount } from 'svelte'
   import Lightbox from './lib/media/Lightbox.svelte'
   import type { MediaItem } from './lib/model/types'
+  import { mediaCaptions } from './lib/model/mediaRefs'
 
   let dragging = $state(false)
 
   // Lightbox: raw, so MediaItems keep their identity (thumbnail cache is keyed by them).
   let lightboxItems = $state.raw<MediaItem[] | undefined>()
   let lightboxIndex = $state(0)
+  let lightboxCaptions = $state.raw<Map<string, string>>()
 
   /** Open a photo, browsing `order` (e.g. photos in the text) or all photos of its entry. */
   function openMedia(entryId: string, mediaId: string, order?: string[]) {
-    const all = diary.current?.entries.find((e) => e.id === entryId)?.media ?? []
+    const entry = diary.current?.entries.find((e) => e.id === entryId)
+    const all = entry?.media ?? []
     const media = order
       ? order.flatMap((id) => all.filter((m) => m.id === id))
       : all
     const index = media.findIndex((m) => m.id === mediaId)
     if (index < 0) return
     lightboxItems = media
+    lightboxCaptions = mediaCaptions(entry?.text)
     lightboxIndex = index
   }
   /** Entry at the reading line of the book; highlighted on the map. */
@@ -106,6 +111,7 @@
   onbeforeunload={onBeforeUnload}
 />
 
+<div class="app">
 <main class="layout">
   <section class="map-pane">
     <MapView
@@ -123,20 +129,27 @@
     <BookPanel
       diary={diary.current}
       messages={diary.messages}
-      loading={diary.loading}
-      busy={diary.busy}
       editing={diary.editing}
-      dirty={diary.dirty}
       activeId={activeEntryId}
       {actions}
     />
   </section>
 </main>
+<Toolbar
+  hasDiary={!!diary.current}
+  loading={diary.loading}
+  busy={diary.busy}
+  editing={diary.editing}
+  dirty={diary.dirty}
+  {actions}
+/>
+</div>
 
 {#if lightboxItems}
   <Lightbox
     items={lightboxItems}
     bind:index={lightboxIndex}
+    captions={lightboxCaptions}
     onClose={() => (lightboxItems = undefined)}
   />
 {/if}
@@ -146,10 +159,16 @@
 {/if}
 
 <style>
+  .app {
+    display: grid;
+    grid-template-rows: 1fr auto;
+    height: 100dvh;
+  }
+
   .layout {
     display: grid;
     grid-template-columns: 1fr 1fr;
-    height: 100dvh;
+    min-height: 0;
   }
 
   .map-pane {
@@ -178,7 +197,7 @@
   @media (max-width: 800px) {
     .layout {
       grid-template-columns: 1fr;
-      grid-template-rows: 45dvh 1fr;
+      grid-template-rows: 45fr 55fr;
     }
 
     .book-pane {

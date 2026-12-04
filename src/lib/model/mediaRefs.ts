@@ -14,6 +14,21 @@ export function referencedMediaIds(text: string | undefined): string[] {
   return [...new Set(ids)]
 }
 
+const REF_WITH_CAPTION = /!\[([^\]\n]*)\]\(media:([^)\s]+)\)/g
+
+/**
+ * Captions written in the text (`![caption](media:id)`), by photo id. If a photo is
+ * referenced several times, the first non-empty caption wins. Backslash escapes are removed.
+ */
+export function mediaCaptions(text: string | undefined): Map<string, string> {
+  const captions = new Map<string, string>()
+  for (const [, alt, id] of (text ?? '').matchAll(REF_WITH_CAPTION)) {
+    const caption = alt.replace(/\\(.)/g, '$1').trim()
+    if (caption && !captions.has(id)) captions.set(id, caption)
+  }
+  return captions
+}
+
 /**
  * Insert a reference at `cursor` (end of text if undefined). Right after another media
  * reference it joins the same strip (space); mid-line it starts a new paragraph.
