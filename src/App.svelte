@@ -13,9 +13,12 @@
   let lightboxItems = $state.raw<MediaItem[] | undefined>()
   let lightboxIndex = $state(0)
 
-  /** Open a photo, browsing all photos of its entry. */
-  function openMedia(entryId: string, mediaId: string) {
-    const media = diary.current?.entries.find((e) => e.id === entryId)?.media ?? []
+  /** Open a photo, browsing `order` (e.g. photos in the text) or all photos of its entry. */
+  function openMedia(entryId: string, mediaId: string, order?: string[]) {
+    const all = diary.current?.entries.find((e) => e.id === entryId)?.media ?? []
+    const media = order
+      ? order.flatMap((id) => all.filter((m) => m.id === id))
+      : all
     const index = media.findIndex((m) => m.id === mediaId)
     if (index < 0) return
     lightboxItems = media

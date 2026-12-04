@@ -1,9 +1,11 @@
 <script lang="ts">
+  import { tick } from 'svelte'
   import { formatDate, formatDistance, formatDuration, formatElevation } from '../format'
+  import { insertMediaRef, referencedMediaIds } from '../model/mediaRefs'
   import type { Entry } from '../model/types'
   import type { EntryActions } from './actions'
   import { autosize } from './autosize'
-  import { renderMarkdown } from './markdown'
+  import EntryText from './EntryText.svelte'
   import MediaThumb from '../media/MediaThumb.svelte'
 
   let {
@@ -24,8 +26,8 @@
   } = $props()
 
   const stats = $derived(entry.stats)
-  // Sanitized in renderMarkdown; entry text is untrusted.
-  const html = $derived(!editing && entry.text ? renderMarkdown(entry.text) : '')
+  /** Photos placed in the text; the rest are map-only. */
+  const inText = $derived(new Set(referencedMediaIds(entry.text)))
 
   function remove() {
     if (confirm(`Remove "${entry.title}" from the diary?`)) actions.removeEntry(entry.id)
@@ -38,6 +40,31 @@
     if (!photoInput) return
     if (photoInput.files?.length) actions.addPhotos(entry.id, Array.from(photoInput.files))
     photoInput.value = ''
+  }
+
+  // Where photos get inserted: last caret position in the textarea (end if never focused).
+  let textarea = $state<HTMLTextAreaElement>()
+  let caret: number | undefined
+
+  const rememberCaret = () => (caret = textarea?.selectionStart)
+
+  async function insertPhoto(mediaId: string) {
+    const result = insertMediaRef(entry.text ?? '', caret, mediaId)
+    actions.updateEntry(entry.id, { text: result.text })
+    caret = result.cursor
+    await tick()
+    if (!textarea) return
+    textarea.focus()
+    textarea.setSelectionRange(result.cursor, result.cursor)
+    // Let autosize grow it for the new content.
+    textarea.dispatchEvent(new Event('input'))
+  }
+
+  function removePhoto(mediaId: string) {
+    if (inText.has(mediaId) && !confirm('This photo is used in the text. Remove it from both?')) {
+      return
+    }
+    actions.removeMedia(entry.id, mediaId)
   }
 </script>
 
@@ -95,11 +122,18 @@
   {#if editing}
     <textarea
       class="text-input"
+      bind:this={textarea}
       use:autosize
       value={entry.text ?? ''}
-      placeholder="Write about this day… Markdown: **bold**, *italic*, > quote, - list, [link](https://…)"
+      placeholder="Write about this day… Markdown: **bold**, *italic*, > quote, - list, [link](https://…). Put photos in the text with ⤓ in the tray below."
       aria-label="Entry text"
-      oninput={(e) => actions.updateEntry(entry.id, { text: e.currentTarget.value })}
+      oninput={(e) => {
+        actions.updateEntry(entry.id, { text: e.currentTarget.value })
+        rememberCaret()
+      }}
+      onkeyup={rememberCaret}
+      onclick={rememberCaret}
+      onselect={rememberCaret}
     ></textarea>
 
     <div class="photos">
@@ -137,19 +171,34 @@
                     : 'Not on the map: no GPS and no matching time'}
                 >{item.placement === 'gps' ? '📍' : item.placement === 'time' ? '🕒' : '—'}</span
               >
+              {#if inText.has(item.id)}
+                <span class="in-text" title="Used in the text">Aa</span>
+              {/if}
+              <button
+                type="button"
+                class="insert"
+                title="Insert into the text at the cursor"
+                onclick={() => insertPhoto(item.id)}>⤓</button
+              >
               <button
                 type="button"
                 class="remove"
                 title="Remove photo"
-                onclick={() => actions.removeMedia(entry.id, item.id)}>✕</button
+                onclick={() => removePhoto(item.id)}>✕</button
               >
             </li>
           {/each}
         </ul>
       {/if}
     </div>
-  {:else if html}
-    <div class="text">{@html html}</div>
+  {:else if entry.text?.trim()}
+    <div class="text-wrap">
+      <EntryText
+        text={entry.text}
+        media={entry.media}
+        onOpen={(mediaId, order) => actions.openMedia(entry.id, mediaId, order)}
+      />
+    </div>
   {/if}
 </section>
 
@@ -361,50 +410,44 @@
     transition: opacity 0.15s;
   }
 
-  .tray li:hover .remove,
-  .remove:focus-visible {
-    opacity: 1;
+  .insert {
+    position: absolute;
+    right: 0.2rem;
+    bottom: 0.2rem;
+    width: 1.6rem;
+    height: 1.6rem;
+    padding: 0;
+    font-size: 0.85rem;
+    border: none;
+    border-radius: 999px;
+    background: var(--accent);
+    color: #fff;
+    cursor: pointer;
+    opacity: 0;
+    transition: opacity 0.15s;
   }
 
-  .text {
-    margin-top: 1.25rem;
-  }
-
-  .text :global(:first-child) {
-    margin-top: 0;
-  }
-
-  .text :global(h1),
-  .text :global(h2),
-  .text :global(h3) {
-    font-size: 1.2rem;
-    margin: 1.5rem 0 0.5rem;
-  }
-
-  .text :global(p) {
-    margin: 0 0 1em;
-  }
-
-  .text :global(blockquote) {
-    margin: 1.25rem 0;
-    padding-left: 1rem;
-    border-left: 3px solid var(--border);
-    color: var(--text-muted);
-    font-style: italic;
-  }
-
-  .text :global(a) {
+  .in-text {
+    position: absolute;
+    left: 0.2rem;
+    top: 0.2rem;
+    padding: 0 0.25rem;
+    font-family: var(--font-book);
+    font-size: 0.7rem;
+    font-weight: 600;
+    border-radius: 4px;
+    background: rgb(255 255 255 / 0.85);
     color: var(--accent);
   }
 
-  .text :global(hr) {
-    border: none;
-    text-align: center;
-    margin: 1.5rem 0;
+  .tray li:hover .remove,
+  .tray li:hover .insert,
+  .remove:focus-visible,
+  .insert:focus-visible {
+    opacity: 1;
   }
 
-  .text :global(hr)::after {
-    content: '⁂';
-    color: var(--text-muted);
+  .text-wrap {
+    margin-top: 1.25rem;
   }
 </style>

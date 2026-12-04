@@ -111,16 +111,20 @@
     cursor: default;
   }
 
+  /* Flex (not grid) so the image's max-height: 100% resolves against the stage's
+     definite height; margin: auto centers without clipping when zoomed and scrolling. */
   .stage {
     position: relative;
     min-height: 0;
-    display: grid;
-    place-items: center;
+    display: flex;
     padding: 2.5rem 4rem 0.5rem;
+    overflow: hidden;
     pointer-events: none;
   }
 
   .stage img {
+    margin: auto;
+    min-width: 0;
     max-width: 100%;
     max-height: 100%;
     object-fit: contain;
@@ -131,7 +135,6 @@
 
   .stage.zoomed {
     overflow: auto;
-    place-items: start center;
     pointer-events: auto;
   }
 
@@ -139,6 +142,10 @@
     max-width: none;
     max-height: none;
     cursor: zoom-out;
+  }
+
+  .stage .status {
+    margin: auto;
   }
 
   .status {

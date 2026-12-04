@@ -3,6 +3,7 @@ import { loadDiaryFromZip } from '../bundle/load'
 import type { DiaryPatch, EntryPatch } from '../book/actions'
 import { importPhoto, mapLimit } from '../media/import'
 import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
+import { removeMediaRefs } from '../model/mediaRefs'
 import { uniqueSlug } from '../model/slug'
 import type { Diary, Entry, MediaItem } from '../model/types'
 
@@ -145,10 +146,17 @@ class DiaryState {
     }
   }
 
+  /** Remove a photo from the entry, and its references from the text. */
   removeMedia(entryId: string, mediaId: string) {
     this.mapEntries((entries) =>
       entries.map((e) =>
-        e.id === entryId ? { ...e, media: e.media.filter((m) => m.id !== mediaId) } : e,
+        e.id === entryId
+          ? {
+              ...e,
+              media: e.media.filter((m) => m.id !== mediaId),
+              text: e.text === undefined ? undefined : removeMediaRefs(e.text, mediaId),
+            }
+          : e,
       ),
     )
   }

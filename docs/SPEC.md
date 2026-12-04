@@ -135,7 +135,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 3. ✅ **Editor basics.** Create a diary from GPX files, edit title and entry text, export the zip. Round-trip with slice 2.
 4. **Photos.**
    - 4a ✅ Add photos to an entry (edit mode), EXIF GPS/time placement, thumbnails, map markers (hover preview, click → lightbox), lightbox (←/→, click to zoom), bundle read/write with resize.
-   - 4b Embed photos in the text (`![caption](media:id)`, consecutive → strip), insert from the tray, browse from strips.
+   - 4b ✅ Embed photos in the text (`![caption](media:id)`, a paragraph of only photos → strip), insert at the cursor from the tray, browse the text's photos in the lightbox.
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
 6. ✅ **Map ↔ book linking.** Scrolling highlights the active entry (map + heading bar). Click a track to scroll to its entry. Hover shows the title. The map follows the active track when it's out of view.
 7. **Multiple diaries.** Open several zips, overlay them with a colour per diary, switch between them.
@@ -152,7 +152,7 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-03: Stats: distance summed per segment (no distance across gaps), elevation gain/loss with 5 m hysteresis, duration = elapsed first→last timestamp. Moving time later.
 - 2026-12-03: Loose GPX files are sorted by start time; entries without timestamps go last. Adding GPX to an open diary re-sorts it.
 - 2026-12-03: Opening a zip replaces the current diary (several at once comes in slice 7).
-- 2026-12-03: Markdown: raw HTML off, output sanitized with DOMPurify, links open in a new tab. Images are disabled until slice 4. Remote image URLs would let a bundle author track who reads it, so only `media:` images will be allowed.
+- 2026-12-03: Markdown: raw HTML off, output sanitized with DOMPurify, links open in a new tab. Only `media:` images are shown (slice 4b). Remote image URLs would let a bundle author track who reads it.
 - 2026-12-03: Tests needing a DOM use jsdom. happy-dom was too unfaithful for DOMPurify.
 - 2026-12-03: Editing is an "Edit" toggle on the same page. Diary title and description, entry titles and text become inputs in place. Entries can be reordered (↑/↓) and removed. Text editor is a plain Markdown textarea that grows with its content.
 - 2026-12-03: Entry ids are readable slugs (from the GPX file name for new entries, unique within the diary). Export writes `tracks/<id>.gpx` (the original GPX, byte for byte) and `entries/<id>.md` (only if there is text). Entry titles are always written to the manifest.
@@ -169,6 +169,10 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-04: Bundle media is read lazily from the open zip; the zip reader stays open while the diary is open. The whole export is still built in memory.
 - 2026-12-04: HEIC (iPhone) support: the browser decoder is tried first (Safari reads HEIC natively). Otherwise `heic-to` (libheif compiled to JS, CSP-safe build, LGPL-3.0) is loaded on first use as a separate ~3 MB chunk (~0.8 MB gzipped). HEIC is detected by its `ftyp` header. Each HEIC is converted once on import to the export JPEG (≤ 2560 px), so viewing and export never decode HEIC again. EXIF/GPS come from exifr, which reads HEIC.
 - 2026-12-04: Clicking a photo on the map opens the lightbox browsing all photos of that entry. Photo markers take priority over tracks for hover and click.
+- 2026-12-04: Photos in text: Markdown renders `media:` images as `<img>` placeholders without `src` (DOMPurify also strips any `src`); the book fills them with thumbnails. Other image URLs render as their alt text, never loaded. Unknown ids show a hatched "missing" box.
+- 2026-12-04: Layout: a paragraph containing only photos is a horizontal strip (9rem high, scrolls sideways). Photos inside a sentence are small inline thumbnails. To make one strip, put the references on the same line or consecutive lines; a blank line starts a new strip.
+- 2026-12-04: Lightbox from the text browses the photos in the text, in text order. From a map marker or the tray it browses all of the entry's photos.
+- 2026-12-04: The tray has ⤓ "insert at cursor" (last caret position in the textarea, or the end). Placed right after another photo it joins that strip; otherwise it starts its own paragraph. "Aa" marks photos used in the text. Removing a photo also removes its references from the text (asks first if it's used).
 - 2026-12-03: Nothing is saved automatically yet. "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions

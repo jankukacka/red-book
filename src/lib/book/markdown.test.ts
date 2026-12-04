@@ -32,7 +32,23 @@ describe('renderMarkdown', () => {
     expect(html).toContain('rel="noopener noreferrer"')
   })
 
-  it('does not load remote images', () => {
-    expect(renderMarkdown('![x](https://tracker.example/p.gif)')).not.toContain('<img')
+  it('does not load remote images; shows their alt text instead', () => {
+    const html = renderMarkdown('![a pixel](https://tracker.example/p.gif)')
+    expect(html).not.toContain('<img')
+    expect(html).not.toContain('tracker.example')
+    expect(html).toContain('a pixel')
+  })
+
+  it('renders media references as src-less placeholders', () => {
+    const html = renderMarkdown('![Lunch](media:img-1) ![](media:img-2)')
+    expect(html).toContain('<img class="media" data-media-id="img-1" alt="Lunch">')
+    expect(html).toContain('data-media-id="img-2"')
+    expect(html).not.toMatch(/src=/)
+  })
+
+  it('escapes odd media ids and captions', () => {
+    const html = renderMarkdown('![<b>x</b>](media:a"onerror="alert(1))')
+    expect(html).not.toContain('onerror="alert')
+    expect(html).not.toContain('<b>')
   })
 })
