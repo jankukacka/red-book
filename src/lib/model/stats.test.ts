@@ -1,5 +1,12 @@
 import { describe, expect, it } from 'vitest'
-import { computeStats, elevationGainLoss, haversineM, trackBounds, unionBounds } from './stats'
+import {
+  computeStats,
+  containsBounds,
+  elevationGainLoss,
+  haversineM,
+  trackBounds,
+  unionBounds,
+} from './stats'
 import type { Track } from './types'
 
 describe('haversineM', () => {
@@ -58,5 +65,11 @@ describe('bounds', () => {
     expect(a).toEqual([-1, 1, 2, 3])
     expect(unionBounds([a, [0, 0, 5, 2]])).toEqual([-1, 0, 5, 3])
     expect(unionBounds([])).toBeUndefined()
+  })
+
+  it('checks containment', () => {
+    expect(containsBounds([0, 0, 10, 10], [1, 1, 9, 9])).toBe(true)
+    expect(containsBounds([0, 0, 10, 10], [0, 0, 10, 10])).toBe(true)
+    expect(containsBounds([0, 0, 10, 10], [5, 5, 11, 9])).toBe(false)
   })
 })

@@ -78,6 +78,13 @@ export function trackBounds(track: Track): Bounds {
   return [west, south, east, north]
 }
 
+/** True if `inner` lies completely within `outer`. */
+export function containsBounds(outer: Bounds, inner: Bounds): boolean {
+  return (
+    inner[0] >= outer[0] && inner[1] >= outer[1] && inner[2] <= outer[2] && inner[3] <= outer[3]
+  )
+}
+
 export function unionBounds(all: Bounds[]): Bounds | undefined {
   if (all.length === 0) return undefined
   return all.reduce((acc, b) => [

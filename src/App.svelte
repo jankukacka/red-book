@@ -8,6 +8,13 @@
   let dragging = $state(false)
   /** Entry at the reading line of the book; highlighted on the map. */
   let activeEntryId = $state<string | undefined>()
+  let bookPane: HTMLElement
+
+  /** Map click → scroll the book to that entry. The scrollspy then makes it active. */
+  function scrollToEntry(id: string) {
+    const section = bookPane.querySelector(`[data-entry-id="${CSS.escape(id)}"]`)
+    section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
+  }
 
   const DISCARD = 'This diary has changes that are not exported. Discard them?'
 
@@ -73,9 +80,13 @@
 
 <main class="layout">
   <section class="map-pane">
-    <MapView entries={diary.current?.entries ?? []} activeId={activeEntryId} />
+    <MapView
+      entries={diary.current?.entries ?? []}
+      activeId={activeEntryId}
+      onSelect={scrollToEntry}
+    />
   </section>
-  <section class="book-pane" use:scrollSpy={{ onChange: (id) => (activeEntryId = id) }}>
+  <section class="book-pane" bind:this={bookPane} use:scrollSpy={{ onChange: (id) => (activeEntryId = id) }}>
     <BookPanel
       diary={diary.current}
       messages={diary.messages}
