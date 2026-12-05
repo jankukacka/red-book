@@ -27,6 +27,8 @@
   } = $props()
 
   let input: HTMLInputElement
+  let showLink = $state(false)
+  let link = $state('')
 
   const entries = $derived(diary?.entries ?? [])
   const totalDistance = $derived(entries.reduce((sum, e) => sum + e.stats.distanceM, 0))
@@ -34,6 +36,14 @@
   function onChange() {
     if (input.files?.length) actions.openFiles(Array.from(input.files))
     input.value = ''
+  }
+
+  function onOpenLink(e: SubmitEvent) {
+    e.preventDefault()
+    if (!link.trim()) return
+    actions.openUrl(link)
+    link = ''
+    showLink = false
   }
 </script>
 
@@ -54,6 +64,9 @@
         <button type="button" onclick={() => input.click()} disabled={loading}>
           {loading ? 'Opening…' : editing ? 'Add GPX…' : 'Open…'}
         </button>
+        <button type="button" class:active={showLink} onclick={() => (showLink = !showLink)} disabled={loading}>
+          Link…
+        </button>
         {#if diary}
           <button type="button" class:active={editing} onclick={actions.toggleEditing}>
             {editing ? 'Done' : 'Edit'}
@@ -71,6 +84,18 @@
         onchange={onChange}
       />
     </div>
+
+    {#if showLink}
+      <form class="link-form" onsubmit={onOpenLink}>
+        <input
+          type="url"
+          bind:value={link}
+          placeholder="Link to a diary zip (https://…)"
+          aria-label="Link to a diary zip"
+        />
+        <button type="submit" disabled={!link.trim()}>Open</button>
+      </form>
+    {/if}
 
     {#if diary}
       {#if editing}
@@ -125,8 +150,8 @@
       {#if diary}
         No entries. Add GPX files to this diary.
       {:else}
-        No diary open yet. Open a diary (.zip) to read it, or GPX files to start a new one. You can
-        also drop files anywhere on the page.
+        No diary open yet. Open a diary (.zip) or a link to one to read it, or GPX files to start a new one.
+        You can also drop files anywhere on the page.
       {/if}
     </p>
   {/each}
@@ -156,6 +181,28 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
+  }
+
+  .link-form {
+    display: flex;
+    gap: 0.4rem;
+    margin: -1rem 0 1.5rem;
+    font-family: var(--font-ui);
+  }
+
+  .link-form input {
+    flex: 1;
+    min-width: 0;
+    padding: 0.35rem 0.6rem;
+    font: inherit;
+    font-size: 0.9rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+
+  .link-form input:focus {
+    outline: none;
+    border-color: var(--accent);
   }
 
   .app-name {

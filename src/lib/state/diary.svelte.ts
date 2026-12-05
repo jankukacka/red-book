@@ -4,6 +4,7 @@ import type { DiaryPatch, EntryPatch } from '../book/actions'
 import { importPhoto, mapLimit } from '../media/import'
 import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
 import { removeMediaRefs } from '../model/mediaRefs'
+import { fetchBundle, parseBundleUrl } from '../remote/fetchBundle'
 import { uniqueSlug } from '../model/slug'
 import type { Diary, Entry, MediaItem } from '../model/types'
 import { DraftStore } from '../storage/draft'
@@ -133,6 +134,33 @@ class DiaryState {
       }
     } finally {
       this.messages = messages
+      this.loading = false
+    }
+  }
+
+  /** Download a diary zip from a link and open it (replacing the current one). */
+  async openUrl(input: string) {
+    this.loading = true
+    this.messages = []
+    try {
+      const url = parseBundleUrl(input)
+      const blob = await fetchBundle(url, {
+        onProgress: (received, total) => {
+          this.busy = total
+            ? `Downloading… ${Math.round((received / total) * 100)}%`
+            : `Downloading… ${(received / 1e6).toFixed(1)} MB`
+        },
+      })
+      this.busy = undefined
+      const { diary, warnings } = await loadDiaryFromZip(blob)
+      this.zip = blob
+      this.setDiary(diary, false)
+      this.editing = false
+      this.messages = warnings
+    } catch (e) {
+      this.messages = [errorText(e)]
+    } finally {
+      this.busy = undefined
       this.loading = false
     }
   }

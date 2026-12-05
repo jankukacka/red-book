@@ -7,6 +7,7 @@
   import { onMount } from 'svelte'
   import Lightbox from './lib/media/Lightbox.svelte'
   import type { MediaItem } from './lib/model/types'
+  import { bundleParam } from './lib/remote/fetchBundle'
 
   let dragging = $state(false)
 
@@ -35,8 +36,15 @@
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  onMount(() => {
-    diary.restore()
+  onMount(async () => {
+    await diary.restore()
+    // A shared link (?bundle=…) opens that diary. Drop the parameter so a reload restores
+    // the autosaved copy instead of downloading again.
+    const link = bundleParam(location.search)
+    if (link) {
+      history.replaceState(null, '', location.pathname + location.hash)
+      openUrl(link)
+    }
   })
 
   const DISCARD =
@@ -48,8 +56,14 @@
     diary.openFiles(files)
   }
 
+  function openUrl(url: string) {
+    if (diary.dirty && !confirm(DISCARD)) return
+    diary.openUrl(url)
+  }
+
   const actions: BookActions = {
     openFiles,
+    openUrl,
     toggleEditing: () => (diary.editing = !diary.editing),
     updateDiary: (patch) => diary.updateDiary(patch),
     updateEntry: (id, patch) => diary.updateEntry(id, patch),

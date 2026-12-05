@@ -54,3 +54,11 @@ When new external sources are added (other tile providers, opening diaries from 
 
 - `_headers` rules apply in order and **join** repeated headers with commas. To override e.g. `Cache-Control` from an earlier rule, detach it first with `! Cache-Control`.
 - Unknown paths serve `index.html` (`not_found_handling: single-page-application`).
+
+## Opening diaries from a link (slice 9a)
+
+`connect-src` in `public/_headers` allows `*.r2.cloudflarestorage.com`, `*.backblazeb2.com` and `*.amazonaws.com`. Links to other hosts are blocked once the CSP is enforcing. The bucket needs a CORS rule allowing this app's origin to `GET`/`HEAD`, e.g.:
+
+```json
+[{ "AllowedOrigins": ["https://<your-app-origin>"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"] }]
+```

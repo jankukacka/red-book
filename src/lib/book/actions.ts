@@ -19,6 +19,7 @@ export interface EntryActions {
 /** Everything the book panel can ask for. Implemented by the app state. */
 export interface BookActions extends EntryActions {
   openFiles(files: File[]): void
+  openUrl(url: string): void
   toggleEditing(): void
   updateDiary(patch: DiaryPatch): void
   exportDiary(): void
