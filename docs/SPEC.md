@@ -123,6 +123,8 @@ diary.zip
 - IndexedDB (via `idb-keyval`) for the autosaved diary, Blobs included. No OPFS for now.
 - Vitest (unit), Playwright (e2e, later).
 
+- S3 requests are signed with SigV4 (WebCrypto, or `aws4fetch`). Added only in slice 9b.
+
 Libraries are added when the slice that needs them is built, not up front.
 
 ## Roadmap (slices)
@@ -143,8 +145,13 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
    - 8a ✅ Cloudflare deploy from `master` as an assets-only Worker (`wrangler.jsonc`, see `docs/DEPLOY.md`): Node pinned via `.nvmrc`, `_headers` with security headers, CSP (report-only at first), immutable caching of `/assets/*`, SPA fallback.
    - 8b ✅ Autosave: the open diary (incl. unexported edits and added photos) is restored after a reload.
    - 8c Offline / installable (PWA).
+9. **Remote storage (S3-compatible).** Diaries live in a bucket the user owns; the storage handles access and sharing, the app stays backend-less.
+   - 9a Open by URL: `?bundle=<url>` or an "Open from link…" field. Read-only, lazy via zip.js `HttpRangeReader` (manifest first, media on demand). Works with presigned or public object URLs. Docs give a copy-paste bucket CORS rule (`GET`/`HEAD`, `Range`). CSP `connect-src` extended with the provider allowlist. Bundles stay untrusted input.
+   - 9b Cloud export/import: settings for endpoint, region, bucket and key pair; SigV4 signing; list/get/put/delete behind a small `StorageProvider` interface in `src/lib/remote/` (separate from autosave in `src/lib/storage/`). UI: a single "Export" button/menu with "Download zip" and "Save to cloud", plus "Open from cloud" with a list of the user's diaries. Upload with `XMLHttpRequest` for progress; one `PUT` is enough (bundles are far below 5 GB).
+   - 9c Share links: the app signs a presigned `GET` with a chosen expiry (max 7 days) and copies it as an app link. Access is enforced by the storage.
+   - Later: permanent public links (public object with an unguessable key, or a custom domain), WebDAV provider (Nextcloud), OAuth drives, bundle encryption (key in the URL fragment).
 
-Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `HttpRangeReader`), 3D terrain fly-along, camera clock offset, drop photos on the diary to auto-assign them to entries by time/position, decode photos in a Web Worker (HEIC is slow on the main thread).
+Later / maybe: elevation profile, FIT import, 3D terrain fly-along, camera clock offset, drop photos on the diary to auto-assign them to entries by time/position, decode photos in a Web Worker (HEIC is slow on the main thread).
 
 ## Decisions log
 
@@ -179,6 +186,11 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - 2026-12-04: Deploy: Cloudflare Workers Builds (assets-only Worker, no script) builds and deploys `master` on push via `npx wrangler deploy`; `wrangler` is a devDependency to pin its version and to preview `_headers` locally (`wrangler dev`). **A push publishes.** CSP ships as `Content-Security-Policy-Report-Only` until a clean smoke test on the live site, then switches to enforcing (checklist in `docs/DEPLOY.md`).
 - 2026-12-04: Autosave to IndexedDB, 800 ms after the last change (export saves immediately). Stored: diary JSON (texts, titles, media metadata), each entry's GPX, photos added since opening, and the zip the diary was opened from. Photos from that zip are referenced by path, not copied. Blobs are only written when they changed; blobs of removed entries/photos are deleted. On startup the diary is restored, including "Not exported" status. Closing the diary deletes the saved copy (asks first if not exported). Leaving the page only warns while a save is still pending. The browser is asked for persistent storage on the first real edit.
 - 2026-12-04: One diary is autosaved (the open one). Several open diaries come with slice 7. Two tabs editing at once: last save wins.
+- 2026-12-05: Remote storage is user-owned and S3-compatible (R2 recommended: 10 GB free, free egress, bucket-scoped tokens; also B2, AWS, MinIO). No backend, no accounts in the app. Sharing and access control belong to the storage (presigned URLs, bucket policy), not the app. Cost at diary scale is about $0-1 per month. A Synology/MinIO setup (reachable over Tailscale) works with the same code but is not a goal for now.
+- 2026-12-05: The S3 key pair is never stored by the app: session-only, in memory. The settings form uses `autocomplete` attributes (access key id as username, secret as password) so the browser's password manager, or an external one, fills it. Keys should be scoped to one bucket.
+- 2026-12-05: Autosave stays local (IndexedDB). Cloud is an export/import target only, so there is no sync and no conflict handling (last write wins; a diary has one author). The UI folds "Download zip" and "Save to cloud" into one export button/menu.
+- 2026-12-05: Bundles in the cloud are unencrypted for now; access control is the storage's. Encryption (key in the URL fragment) and permanent public links come later.
+- 2026-12-05: CSP `connect-src` uses a fixed provider allowlist (`*.r2.cloudflarestorage.com`, `*.backblazeb2.com`, `*.amazonaws.com`), not a blanket `https:`, which would weaken protection against a malicious bundle sending data out. Self-hosted hosts are not a concern for now.
 - 2026-12-03: Nothing is saved automatically yet. (Superseded by autosave, 8b.) "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions
@@ -190,3 +202,5 @@ Later / maybe: elevation profile, FIT import, open a diary from a URL (zip.js `H
 - How to give the map a colour per entry vs. per diary when several diaries are open?
 - Time zones: GPX times are UTC; dates are currently shown in the browser's time zone. A trip abroad may show the wrong day. Derive the zone from coordinates, or store it per diary?
 - Elevation: use GPX elevation as is, or offer correction from a DEM later?
+- Remote storage: how cloud diaries fit when several diaries are open (slice 7)? Is the remote copy tracked ("Saved to cloud" next to "Not exported")?
+- Permanent public links: public object with an unguessable key, or a custom domain with access rules? Presigned URLs expire after 7 days at most.
