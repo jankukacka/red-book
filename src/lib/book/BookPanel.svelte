@@ -29,6 +29,7 @@
   let input: HTMLInputElement
   let showLink = $state(false)
   let link = $state('')
+  let exportMenu = $state(false)
 
   const entries = $derived(diary?.entries ?? [])
   const totalDistance = $derived(entries.reduce((sum, e) => sum + e.stats.distanceM, 0))
@@ -67,11 +68,22 @@
         <button type="button" class:active={showLink} onclick={() => (showLink = !showLink)} disabled={loading}>
           Link…
         </button>
+        <button type="button" onclick={() => actions.openCloud('open')} disabled={loading}>Cloud…</button>
         {#if diary}
           <button type="button" class:active={editing} onclick={actions.toggleEditing}>
             {editing ? 'Done' : 'Edit'}
           </button>
-          <button type="button" onclick={actions.exportDiary} disabled={!!busy}>Export</button>
+          <div class="menu">
+            <button type="button" onclick={() => (exportMenu = !exportMenu)} disabled={!!busy} aria-haspopup="true" aria-expanded={exportMenu}>
+              Export ▾
+            </button>
+            {#if exportMenu}
+              <div class="menu-list" role="menu">
+                <button type="button" role="menuitem" onclick={() => ((exportMenu = false), actions.exportDiary())}>Download zip</button>
+                <button type="button" role="menuitem" onclick={() => ((exportMenu = false), actions.openCloud('save'))}>Save to cloud…</button>
+              </div>
+            {/if}
+          </div>
           <button type="button" onclick={actions.closeDiary}>Close</button>
         {/if}
       </div>
@@ -181,6 +193,30 @@
     display: flex;
     align-items: center;
     gap: 0.4rem;
+  }
+
+  .menu {
+    position: relative;
+  }
+
+  .menu-list {
+    position: absolute;
+    right: 0;
+    top: calc(100% + 0.25rem);
+    z-index: 5;
+    display: grid;
+    min-width: 11rem;
+    padding: 0.25rem;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    box-shadow: 0 4px 14px rgb(43 38 34 / 0.12);
+  }
+
+  .menu-list button {
+    border: none;
+    text-align: left;
+    white-space: nowrap;
   }
 
   .link-form {

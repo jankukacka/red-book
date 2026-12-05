@@ -62,3 +62,13 @@ When new external sources are added (other tile providers, opening diaries from 
 ```json
 [{ "AllowedOrigins": ["https://<your-app-origin>"], "AllowedMethods": ["GET", "HEAD"], "AllowedHeaders": ["*"] }]
 ```
+
+## Cloud storage (slice 9b)
+
+For saving and listing, the bucket's CORS rule must also allow `PUT`, `DELETE`, the request headers `Authorization`, `Content-Type`, `x-amz-*`, and expose `ETag`:
+
+```json
+[{ "AllowedOrigins": ["https://<your-app-origin>"], "AllowedMethods": ["GET", "HEAD", "PUT", "DELETE"], "AllowedHeaders": ["*"], "ExposeHeaders": ["ETag"] }]
+```
+
+Use an API token/key scoped to that one bucket. The app never stores the key.

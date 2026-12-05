@@ -23,5 +23,7 @@ export interface BookActions extends EntryActions {
   toggleEditing(): void
   updateDiary(patch: DiaryPatch): void
   exportDiary(): void
+  /** Open the cloud dialog to save the diary (`save`) or pick one to open (`open`). */
+  openCloud(mode: 'open' | 'save'): void
   closeDiary(): void
 }

@@ -25,6 +25,7 @@ Client-side app for outdoor trip diaries (GPX + text + photos), shared as zip bu
 - `src/lib/state/`: app state (Svelte runes)
 - `src/lib/media/`: photo import (EXIF, thumbnails, resize), lightbox, thumbnail URL cache
 - `src/lib/storage/`: autosave of the open diary (IndexedDB key-value; in-memory in tests)
+- `src/lib/remote/`: open diaries from a link, S3-compatible cloud storage (session-only credentials)
 - `public/_headers`: Cloudflare response headers (CSP etc.); `docs/DEPLOY.md`: deploy checklist
 
 ## Deploy

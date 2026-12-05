@@ -5,6 +5,7 @@ import { importPhoto, mapLimit } from '../media/import'
 import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
 import { removeMediaRefs } from '../model/mediaRefs'
 import { fetchBundle, parseBundleUrl } from '../remote/fetchBundle'
+import { DIARY_PREFIX, type S3Store } from '../remote/s3'
 import { uniqueSlug } from '../model/slug'
 import type { Diary, Entry, MediaItem } from '../model/types'
 import { DraftStore } from '../storage/draft'
@@ -140,16 +141,26 @@ class DiaryState {
 
   /** Download a diary zip from a link and open it (replacing the current one). */
   async openUrl(input: string) {
+    await this.openDownloaded(async (onProgress) =>
+      fetchBundle(parseBundleUrl(input), { onProgress }),
+    )
+  }
+
+  /** Open a diary stored in the user's bucket. */
+  async openFromCloud(store: S3Store, key: string) {
+    await this.openDownloaded((onProgress) => store.get(key, { onProgress }))
+  }
+
+  private async openDownloaded(
+    download: (onProgress: (received: number, total: number | undefined) => void) => Promise<Blob>,
+  ) {
     this.loading = true
     this.messages = []
     try {
-      const url = parseBundleUrl(input)
-      const blob = await fetchBundle(url, {
-        onProgress: (received, total) => {
-          this.busy = total
-            ? `Downloading… ${Math.round((received / total) * 100)}%`
-            : `Downloading… ${(received / 1e6).toFixed(1)} MB`
-        },
+      const blob = await download((received, total) => {
+        this.busy = total
+          ? `Downloading… ${Math.round((received / total) * 100)}%`
+          : `Downloading… ${(received / 1e6).toFixed(1)} MB`
       })
       this.busy = undefined
       const { diary, warnings } = await loadDiaryFromZip(blob)
@@ -267,15 +278,37 @@ class DiaryState {
     if (!this.current) return
     this.busy = 'Exporting…'
     try {
-      const blob = await exportDiaryZip(this.current, {
-        onProgress: (done, total) => (this.busy = `Exporting photos ${done}/${total}…`),
-      })
-      download(blob, exportFileName(this.current))
-      this.dirty = false
-      this.scheduleSave(0)
+      download(await this.buildZip(this.current), exportFileName(this.current))
+      this.markExported()
     } finally {
       this.busy = undefined
     }
+  }
+
+  /** Export the diary and upload it to the bucket as `diaries/<fileName>`. */
+  async saveToCloud(store: S3Store, fileName: string) {
+    if (!this.current) return
+    this.busy = 'Exporting…'
+    try {
+      const blob = await this.buildZip(this.current)
+      await store.put(`${DIARY_PREFIX}${fileName}`, blob, (sent, total) => {
+        this.busy = `Uploading… ${Math.round((sent / total) * 100)}%`
+      })
+      this.markExported()
+    } finally {
+      this.busy = undefined
+    }
+  }
+
+  private buildZip(diary: Diary) {
+    return exportDiaryZip(diary, {
+      onProgress: (done, total) => (this.busy = `Exporting photos ${done}/${total}…`),
+    })
+  }
+
+  private markExported() {
+    this.dirty = false
+    this.scheduleSave(0)
   }
 
   private mapEntries(fn: (entries: Entry[]) => Entry[]) {

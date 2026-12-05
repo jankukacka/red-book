@@ -123,7 +123,7 @@ diary.zip
 - IndexedDB (via `idb-keyval`) for the autosaved diary, Blobs included. No OPFS for now.
 - Vitest (unit), Playwright (e2e, later).
 
-- S3 requests are signed with SigV4 (WebCrypto, or `aws4fetch`). Added only in slice 9b.
+- `aws4fetch` (tiny SigV4 signer) for S3-compatible storage.
 
 Libraries are added when the slice that needs them is built, not up front.
 
@@ -147,7 +147,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
    - 8c Offline / installable (PWA).
 9. **Remote storage (S3-compatible).** Diaries live in a bucket the user owns; the storage handles access and sharing, the app stays backend-less.
    - 9a ✅ Open by URL: `?bundle=<url>` (the parameter is removed after opening) or a "Link…" field in the toolbar. Read-only. Works with presigned or public object URLs. Bucket CORS rule needed (`GET`, `HEAD`). CSP `connect-src` extended with the provider allowlist. Bundles stay untrusted input.
-   - 9b Cloud export/import: settings for endpoint, region, bucket and key pair; SigV4 signing; list/get/put/delete behind a small `StorageProvider` interface in `src/lib/remote/` (separate from autosave in `src/lib/storage/`). UI: a single "Export" button/menu with "Download zip" and "Save to cloud", plus "Open from cloud" with a list of the user's diaries. Upload with `XMLHttpRequest` for progress; one `PUT` is enough (bundles are far below 5 GB).
+   - 9b ✅ Cloud export/import: a dialog for endpoint, region, bucket and key pair; SigV4 via `aws4fetch`; list/get/put/delete in `src/lib/remote/s3.ts` (separate from autosave in `src/lib/storage/`). UI: toolbar **Export ▾** (Download zip / Save to cloud…) and **Cloud…** (list of the user's diaries: open, delete). Objects live under `diaries/`; uploads use `XMLHttpRequest` for progress; saving over an existing name asks first.
    - 9c Share links: the app signs a presigned `GET` with a chosen expiry (max 7 days) and copies it as an app link. Access is enforced by the storage.
    - Later: permanent public links (public object with an unguessable key, or a custom domain), WebDAV provider (Nextcloud), OAuth drives, bundle encryption (key in the URL fragment).
 
@@ -192,6 +192,7 @@ Later / maybe: elevation profile, FIT import, 3D terrain fly-along, camera clock
 - 2026-12-05: Bundles in the cloud are unencrypted for now; access control is the storage's. Encryption (key in the URL fragment) and permanent public links come later.
 - 2026-12-05: CSP `connect-src` uses a fixed provider allowlist (`*.r2.cloudflarestorage.com`, `*.backblazeb2.com`, `*.amazonaws.com`), not a blanket `https:`, which would weaken protection against a malicious bundle sending data out. Self-hosted hosts are not a concern for now.
 - 2026-12-05: Open by URL downloads the whole zip into memory (progress shown, 1 GiB cap) instead of range-reading it, so it flows through the same path as a local zip, including autosave (which stores the zip). Range reads can come later if bundles get big. Requests send no credentials and no referrer; only https links (http for localhost) without embedded logins are accepted.
+- 2026-12-05: Cloud connection: the key id and secret live in memory only (the form uses `autocomplete` username/current-password for password managers); endpoint, region and bucket are remembered in localStorage. "Connect" verifies with a list call. Path-style URLs (`endpoint/bucket/key`), which R2, B2 and MinIO accept. Disconnect forgets the key. Saving to the cloud counts as exported (clears "Not exported").
 - 2026-12-03: Nothing is saved automatically yet. (Superseded by autosave, 8b.) "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions

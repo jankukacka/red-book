@@ -8,6 +8,7 @@
   import Lightbox from './lib/media/Lightbox.svelte'
   import type { MediaItem } from './lib/model/types'
   import { bundleParam } from './lib/remote/fetchBundle'
+  import CloudDialog from './lib/remote/CloudDialog.svelte'
 
   let dragging = $state(false)
 
@@ -56,6 +57,8 @@
     diary.openFiles(files)
   }
 
+  let cloudMode = $state<'open' | 'save' | undefined>()
+
   function openUrl(url: string) {
     if (diary.dirty && !confirm(DISCARD)) return
     diary.openUrl(url)
@@ -72,6 +75,10 @@
     addPhotos: (entryId, files) => diary.addPhotos(entryId, files),
     removeMedia: (entryId, mediaId) => diary.removeMedia(entryId, mediaId),
     openMedia,
+    openCloud: (mode) => {
+      if (mode === 'open' && diary.dirty && !confirm(DISCARD)) return
+      cloudMode = mode
+    },
     exportDiary: async () => {
       try {
         await diary.export()
@@ -146,6 +153,16 @@
     />
   </section>
 </main>
+
+{#if cloudMode}
+  <CloudDialog
+    mode={cloudMode}
+    diary={diary.current}
+    onOpen={(store, key) => diary.openFromCloud(store, key)}
+    onSave={(store, name) => diary.saveToCloud(store, name)}
+    onClose={() => (cloudMode = undefined)}
+  />
+{/if}
 
 {#if lightboxItems}
   <Lightbox
