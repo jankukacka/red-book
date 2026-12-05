@@ -5,7 +5,7 @@
   --border: #e4ddd2;
   --accent: #a3262a;
 
-  --font-book: 'Iowan Old Style', 'Palatino Linotype', Palatino, Georgia, serif;
+  --font-book: 'Crimson Pro Variable', Georgia, serif;
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
   color: var(--text);

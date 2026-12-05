@@ -35,7 +35,7 @@ On the live URL, with DevTools open (Console + Network):
 - [ ] Page loads and the map shows tiles.
 - [ ] No `Worker failed to load` error. The map draws tracks after opening a GPX.
 - [ ] Open `samples/demo-diary` zipped: tracks, text, scroll highlight all work.
-- [ ] Add a HEIC photo: the `heic-to-*.js` chunk loads (Network tab) and the photo appears.
+- [ ] Add a HEIC photo: the `libheif-bundle-*.js` chunk loads (Network tab) and the photo appears (needs `'wasm-unsafe-eval'` in `script-src`).
 - [ ] Edit something, reload: the diary comes back (autosave).
 - [ ] Export, then re-open the exported zip.
 - [ ] Response headers on `/` include `X-Content-Type-Options` and `Content-Security-Policy-Report-Only`. On `/assets/*.js`: `Cache-Control: public, max-age=31536000, immutable`.

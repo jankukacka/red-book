@@ -210,6 +210,7 @@
 
   .heading {
     position: relative;
+    margin-bottom: 0.6rem;
   }
 
   /* Red bar beside the heading of the entry highlighted on the map. */
@@ -218,7 +219,7 @@
     position: absolute;
     left: -1.25rem;
     top: 0.15rem;
-    bottom: 0.6rem;
+    bottom: 0.15rem;
     width: 3px;
     border-radius: 2px;
     background: var(--accent);
@@ -276,7 +277,7 @@
 
   h2,
   .title-input {
-    margin: 0.2rem 0 0.6rem;
+    margin: 0.2rem 0 0;
     font-family: var(--font-book);
     font-size: 1.6rem;
     font-weight: 600;
