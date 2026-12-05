@@ -31,10 +31,16 @@ export async function readPhotoMeta(file: Blob): Promise<PhotoMeta> {
 /**
  * Read metadata, place on the track, make a thumbnail. The original file is kept as is,
  * except HEIC: converted once to the export JPEG (≤ 2560 px), so viewing and export
- * never have to run the slow HEIC decoder again.
+ * never have to run the slow HEIC decoder again. `known` is metadata from elsewhere (e.g.
+ * Strava, which strips EXIF); it wins over what the file says.
  */
-export async function importPhoto(file: File, id: string, track: Track): Promise<MediaItem> {
-  const meta = await readPhotoMeta(file)
+export async function importPhoto(
+  file: File,
+  id: string,
+  track: Track,
+  known: PhotoMeta = {},
+): Promise<MediaItem> {
+  const meta = { ...(await readPhotoMeta(file)), ...known }
   const bitmap = await decodeImage(file)
   let full: Blob = file
   // Read size before close(): a closed bitmap reports 0×0.

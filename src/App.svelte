@@ -11,6 +11,9 @@
   import { bundleParam } from './lib/remote/fetchBundle'
   import CloudDialog from './lib/remote/CloudDialog.svelte'
   import { mediaCaptions } from './lib/model/mediaRefs'
+  import { parseCallback } from './lib/strava/api'
+  import { strava } from './lib/strava/strava.svelte'
+  import StravaDialog from './lib/strava/StravaDialog.svelte'
 
   let dragging = $state(false)
 
@@ -42,8 +45,18 @@
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
+  let stravaOpen = $state(false)
+
   onMount(async () => {
     await diary.restore()
+    strava.restore()
+    // Back from Strava's consent page (?code=…&state=…): finish the login, drop the parameters.
+    const callback = parseCallback(location.search)
+    if (callback) {
+      history.replaceState(null, '', location.pathname + location.hash)
+      stravaOpen = true
+      await strava.finishLogin(callback)
+    }
     // A shared link (?bundle=…) opens that diary. Drop the parameter so a reload restores
     // the autosaved copy instead of downloading again.
     const link = bundleParam(location.search)
@@ -84,6 +97,7 @@
       if (mode === 'open' && diary.dirty && !confirm(DISCARD)) return
       cloudMode = mode
     },
+    openStrava: () => (stravaOpen = true),
     exportDiary: async () => {
       try {
         await diary.export()
@@ -173,6 +187,13 @@
     onOpen={(store, key) => diary.openFromCloud(store, key)}
     onSave={(store, name) => diary.saveToCloud(store, name)}
     onClose={() => (cloudMode = undefined)}
+  />
+{/if}
+
+{#if stravaOpen}
+  <StravaDialog
+    onImport={(client, activities) => diary.importStrava(client, activities)}
+    onClose={() => (stravaOpen = false)}
   />
 {/if}
 

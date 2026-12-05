@@ -25,5 +25,7 @@ export interface BookActions extends EntryActions {
   exportDiary(): void
   /** Open the cloud dialog to save the diary (`save`) or pick one to open (`open`). */
   openCloud(mode: 'open' | 'save'): void
+  /** Open the dialog to import activities from the user's Strava account. */
+  openStrava(): void
   closeDiary(): void
 }

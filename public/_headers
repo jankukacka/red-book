@@ -1,7 +1,8 @@
 # Cloudflare static assets response headers (copied to dist/ by Vite). See docs/DEPLOY.md.
 # CSP is report-only until verified on the live site; then rename the header to
 # Content-Security-Policy. Map tiles, styles, fonts and sprites come from OpenFreeMap.
-# connect-src also lists the S3-compatible hosts diaries can be opened from (see SPEC slice 9).
+# connect-src also lists the S3-compatible hosts diaries can be opened from (see SPEC slice 9)
+# and Strava (API, plus its photo CDN on cloudfront.net; see SPEC slice 10).
 # /assets/* is hashed build output: safe to cache forever.
 
 /*
@@ -9,7 +10,7 @@
   Referrer-Policy: strict-origin-when-cross-origin
   X-Frame-Options: DENY
   Permissions-Policy: camera=(), microphone=(), geolocation=(), payment=()
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tiles.openfreemap.org; connect-src 'self' blob: https://tiles.openfreemap.org https://*.r2.cloudflarestorage.com https://*.backblazeb2.com https://*.amazonaws.com; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://tiles.openfreemap.org; connect-src 'self' blob: https://tiles.openfreemap.org https://www.strava.com https://*.cloudfront.net https://*.r2.cloudflarestorage.com https://*.backblazeb2.com https://*.amazonaws.com; worker-src 'self' blob:; font-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'none'
 
 /assets/*
   Cache-Control: public, max-age=31536000, immutable

@@ -88,6 +88,7 @@
           </button>
           <button type="button" role="menuitem" onclick={() => pick(() => (showLink = true))}>From link…</button>
           <button type="button" role="menuitem" onclick={() => pick(() => actions.openCloud('open'))}>From cloud…</button>
+          <button type="button" role="menuitem" onclick={() => pick(actions.openStrava)}>From Strava…</button>
         </div>
       {/if}
     </div>

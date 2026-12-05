@@ -6,6 +6,8 @@ import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
 import { removeMediaRefs } from '../model/mediaRefs'
 import { fetchBundle, parseBundleUrl } from '../remote/fetchBundle'
 import { DIARY_PREFIX, type S3Store } from '../remote/s3'
+import { StravaError, type StravaClient, type StravaSummaryActivity } from '../strava/api'
+import { importActivity, stravaTrackSource } from '../strava/import'
 import { uniqueSlug } from '../model/slug'
 import type { Diary, Entry, MediaItem } from '../model/types'
 import { DraftStore } from '../storage/draft'
@@ -136,6 +138,45 @@ class DiaryState {
     } finally {
       this.messages = messages
       this.loading = false
+    }
+  }
+
+  /** Add Strava activities as entries. Stops at Strava's request limit and keeps what was imported. */
+  async importStrava(client: StravaClient, activities: StravaSummaryActivity[]) {
+    const base = this.current ?? newDiary()
+    const entryIds = base.entries.map((e) => e.id)
+    const mediaIds = base.entries.flatMap((e) => e.media.map((m) => m.id))
+    const known = new Set(base.entries.map((e) => e.trackSource))
+    const added: Entry[] = []
+    const messages: string[] = []
+    try {
+      for (const [i, summary] of activities.entries()) {
+        const label = `"${summary.name}"`
+        if (known.has(stravaTrackSource(summary.id))) {
+          messages.push(`${label}: already in this diary.`)
+          continue
+        }
+        this.busy = `Importing from Strava ${i + 1}/${activities.length}…`
+        try {
+          const { entry, warnings } = await importActivity(client, summary, entryIds, mediaIds)
+          added.push(entry)
+          entryIds.push(entry.id)
+          messages.push(...warnings.map((w) => `${label}: ${w}`))
+        } catch (e) {
+          messages.push(`${label}: ${errorText(e)}`)
+          // The limit and a revoked login apply to every following activity too.
+          if (e instanceof StravaError && (e.status === 429 || e.status === 401)) {
+            messages.push(`Stopped after ${added.length} of ${activities.length} activities.`)
+            break
+          }
+        }
+      }
+      if (added.length > 0) {
+        this.setDiary({ ...base, entries: sortEntries([...base.entries, ...added]) }, true)
+      }
+    } finally {
+      this.busy = undefined
+      this.messages = messages
     }
   }
 
