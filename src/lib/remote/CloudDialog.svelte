@@ -2,7 +2,7 @@
   import { exportFileName } from '../bundle/export'
   import type { Diary } from '../model/types'
   import { cloud } from './cloud.svelte'
-  import { cloudFileName, S3Store, type RemoteDiary } from './s3'
+  import { appLinkFor, cloudFileName, S3Store, type RemoteDiary } from './s3'
 
   let {
     mode,
@@ -99,6 +99,38 @@
     }
   }
 
+  const EXPIRIES = [
+    { label: '1 hour', sec: 3600 },
+    { label: '1 day', sec: 86400 },
+    { label: '7 days', sec: 7 * 86400 },
+  ]
+  /** The diary whose share panel is open, and its generated link. */
+  let sharing = $state<{ key: string; sec: number; link?: string } | undefined>()
+  let copied = $state(false)
+
+  async function share(item: RemoteDiary, sec: number) {
+    if (!store) return
+    sharing = { key: item.key, sec }
+    copied = false
+    error = undefined
+    try {
+      const link = appLinkFor(location.href, await store.presign(item.key, sec))
+      sharing = { key: item.key, sec, link }
+    } catch (err) {
+      sharing = undefined
+      error = text(err)
+    }
+  }
+
+  async function copy(link: string) {
+    try {
+      await navigator.clipboard.writeText(link)
+      copied = true
+    } catch {
+      copied = false // The field is selectable as a fallback.
+    }
+  }
+
   function text(e: unknown) {
     return e instanceof Error ? e.message : String(e)
   }
@@ -158,8 +190,24 @@
               <span class="name">{item.name}</span>
               <span class="meta">{size(item.size)}{item.modified ? ` · ${item.modified.toLocaleDateString()}` : ''}</span>
             </button>
+            <button type="button" class="del" onclick={() => (sharing?.key === item.key ? (sharing = undefined) : share(item, 7 * 86400))} aria-label="Share {item.name}" title="Share link">🔗</button>
             <button type="button" class="del" onclick={() => remove(item)} aria-label="Delete {item.name}" title="Delete">🗑</button>
           </li>
+          {#if sharing?.key === item.key}
+            <li class="share">
+              <label>
+                Link works for
+                <select value={sharing.sec} onchange={(e) => share(item, Number(e.currentTarget.value))}>
+                  {#each EXPIRIES as x (x.sec)}<option value={x.sec}>{x.label}</option>{/each}
+                </select>
+              </label>
+              <div class="copy">
+                <input readonly value={sharing.link ?? 'Creating link…'} onfocus={(e) => e.currentTarget.select()} aria-label="Share link" />
+                <button type="button" disabled={!sharing.link} onclick={() => sharing?.link && copy(sharing.link)}>{copied ? 'Copied' : 'Copy'}</button>
+              </div>
+              <p class="hint">Anyone with this link can open the diary until it expires. Keep it private.</p>
+            </li>
+          {/if}
         {:else}
           <li class="empty">{working ? 'Loading…' : 'No diaries saved here yet.'}</li>
         {/each}
@@ -257,6 +305,29 @@
   .list li {
     display: flex;
     gap: 0.3rem;
+  }
+  .list li.share {
+    flex-direction: column;
+    gap: 0.4rem;
+    padding: 0.5rem 0.7rem;
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+  }
+  .share .hint {
+    margin: 0;
+  }
+  .copy {
+    display: flex;
+    gap: 0.4rem;
+  }
+  .copy input {
+    flex: 1;
+  }
+  select {
+    margin-left: 0.4rem;
+    font: inherit;
+    padding: 0.2rem 0.3rem;
   }
   .empty {
     font-size: 0.85rem;

@@ -4,6 +4,10 @@ import { fetchBundle, RemoteError, type FetchOptions } from './fetchBundle'
 /** Where diaries live in the bucket. */
 export const DIARY_PREFIX = 'diaries/'
 
+/** Presigned links last 1 minute to 7 days (the S3 maximum). */
+export const MIN_SHARE_SEC = 60
+export const MAX_SHARE_SEC = 7 * 24 * 3600
+
 export interface S3Config {
   /** e.g. https://<account>.r2.cloudflarestorage.com (path-style: endpoint/bucket/key). */
   endpoint: string
@@ -100,6 +104,17 @@ export class S3Store {
     })
   }
 
+  /** A time-limited GET link that anyone can open without credentials. */
+  async presign(key: string, expiresSec: number): Promise<string> {
+    const seconds = Math.min(Math.max(Math.round(expiresSec), MIN_SHARE_SEC), MAX_SHARE_SEC)
+    // aws4fetch reads the expiry from the query string.
+    const signed = await this.client.sign(`${this.url(key)}?X-Amz-Expires=${seconds}`, {
+      method: 'GET',
+      aws: { signQuery: true },
+    })
+    return signed.url
+  }
+
   async delete(key: string): Promise<void> {
     await this.send(this.url(key), { method: 'DELETE' })
   }
@@ -121,6 +136,12 @@ export class S3Store {
     if (!res.ok) throw httpError(res.status)
     return res
   }
+}
+
+/** The app link a friend opens: this app, told to open that (presigned) diary URL. */
+export function appLinkFor(appUrl: string, bundleUrl: string): string {
+  const u = new URL(appUrl)
+  return `${u.origin}${u.pathname}?bundle=${encodeURIComponent(bundleUrl)}`
 }
 
 /** A safe object name for a diary: no path separators or odd characters, always `.zip`. */

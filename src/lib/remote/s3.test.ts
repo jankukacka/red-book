@@ -1,7 +1,15 @@
 // @vitest-environment jsdom
 import { describe, expect, it } from 'vitest'
 import { RemoteError } from './fetchBundle'
-import { cloudFileName, parseEndpoint, parseListResponse } from './s3'
+import { bundleParam } from './fetchBundle'
+import {
+  appLinkFor,
+  cloudFileName,
+  MAX_SHARE_SEC,
+  parseEndpoint,
+  parseListResponse,
+  S3Store,
+} from './s3'
 
 const xml = (body: string) =>
   `<?xml version="1.0"?><ListBucketResult xmlns="http://s3.amazonaws.com/doc/2006-03-01/">${body}</ListBucketResult>`
@@ -48,5 +56,36 @@ describe('cloudFileName', () => {
     expect(cloudFileName('alps.ZIP')).toBe('alps.zip')
     expect(cloudFileName('../a/b:c.zip')).toBe('a-b-c.zip')
     expect(cloudFileName('  ')).toBe('diary.zip')
+  })
+})
+
+describe('share links', () => {
+  const store = new S3Store({
+    endpoint: 'https://acc.r2.cloudflarestorage.com',
+    region: 'auto',
+    bucket: 'bk',
+    accessKeyId: 'AKID',
+    secretAccessKey: 'secret',
+  })
+
+  it('presigns a GET for the object with an expiry and no secret in the URL', async () => {
+    const url = new URL(await store.presign('diaries/My alps.zip', 3600))
+    expect(url.origin + url.pathname).toBe('https://acc.r2.cloudflarestorage.com/bk/diaries/My%20alps.zip')
+    expect(url.searchParams.get('X-Amz-Expires')).toBe('3600')
+    expect(url.searchParams.get('X-Amz-Signature')).toMatch(/^[0-9a-f]{64}$/)
+    expect(url.searchParams.get('X-Amz-Credential')).toContain('AKID/')
+    expect(url.href).not.toContain('secret')
+  })
+
+  it('clamps the expiry to the allowed range', async () => {
+    const url = new URL(await store.presign('diaries/a.zip', 30 * 24 * 3600))
+    expect(url.searchParams.get('X-Amz-Expires')).toBe(String(MAX_SHARE_SEC))
+  })
+
+  it('wraps the link for this app, round-tripping through ?bundle=', async () => {
+    const presigned = await store.presign('diaries/a.zip', 3600)
+    const link = appLinkFor('https://red-book.example/some/page?x=1#h', presigned)
+    expect(link.startsWith('https://red-book.example/some/page?bundle=')).toBe(true)
+    expect(bundleParam(new URL(link).search)).toBe(presigned)
   })
 })
