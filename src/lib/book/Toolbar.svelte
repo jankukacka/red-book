@@ -21,7 +21,28 @@
   let input: HTMLInputElement
   let showLink = $state(false)
   let link = $state('')
-  let exportMenu = $state(false)
+  /** The open dropdown menu, if any. The link form is a popover of its own. */
+  let menu = $state<'open' | 'export' | undefined>()
+
+  function toggle(which: 'open' | 'export') {
+    showLink = false
+    menu = menu === which ? undefined : which
+  }
+
+  /** Run a menu entry and close the menu. */
+  function pick(action: () => void) {
+    menu = undefined
+    action()
+  }
+
+  function onWindowClick(e: MouseEvent) {
+    const target = e.target as Element
+    // A clicked menu item may already be gone from the page (its menu closed): not an outside click.
+    if (target.isConnected && !target.closest('.menu, .link-form')) {
+      menu = undefined
+      showLink = false
+    }
+  }
 
   function onChange() {
     if (input.files?.length) actions.openFiles(Array.from(input.files))
@@ -37,6 +58,8 @@
   }
 </script>
 
+<svelte:window onclick={onWindowClick} />
+
 <!-- App bar along the bottom of the page: name on the left, status and actions on the right. -->
 <footer class="toolbar">
   <span class="app-name">Red Book</span>
@@ -50,13 +73,24 @@
         >Not exported</span
       >
     {/if}
-    <button type="button" onclick={() => input.click()} disabled={loading}>
-      {loading ? 'Opening…' : editing ? 'Add GPX…' : 'Open…'}
-    </button>
-    <button type="button" class:active={showLink} onclick={() => ((showLink = !showLink), (exportMenu = false))} disabled={loading}>
-      Link…
-    </button>
-    <button type="button" onclick={() => actions.openCloud('open')} disabled={loading}>Cloud…</button>
+    <div class="menu">
+      <button
+        type="button"
+        onclick={() => toggle('open')}
+        disabled={loading}
+        aria-haspopup="true"
+        aria-expanded={menu === 'open'}>{loading ? 'Opening…' : 'Open ▴'}</button
+      >
+      {#if menu === 'open'}
+        <div class="menu-list" role="menu">
+          <button type="button" role="menuitem" onclick={() => pick(() => input.click())}>
+            {editing ? 'Add GPX or open zip…' : 'From file…'}
+          </button>
+          <button type="button" role="menuitem" onclick={() => pick(() => (showLink = true))}>From link…</button>
+          <button type="button" role="menuitem" onclick={() => pick(() => actions.openCloud('open'))}>From cloud…</button>
+        </div>
+      {/if}
+    </div>
     {#if hasDiary}
       <button type="button" class:active={editing} onclick={actions.toggleEditing}>
         {editing ? 'Done' : 'Edit'}
@@ -64,15 +98,15 @@
       <div class="menu">
         <button
           type="button"
-          onclick={() => ((exportMenu = !exportMenu), (showLink = false))}
+          onclick={() => toggle('export')}
           disabled={!!busy}
           aria-haspopup="true"
-          aria-expanded={exportMenu}>Export ▴</button
+          aria-expanded={menu === 'export'}>Export ▴</button
         >
-        {#if exportMenu}
+        {#if menu === 'export'}
           <div class="menu-list" role="menu">
-            <button type="button" role="menuitem" onclick={() => ((exportMenu = false), actions.exportDiary())}>Download zip</button>
-            <button type="button" role="menuitem" onclick={() => ((exportMenu = false), actions.openCloud('save'))}>Save to cloud…</button>
+            <button type="button" role="menuitem" onclick={() => pick(actions.exportDiary)}>Download zip</button>
+            <button type="button" role="menuitem" onclick={() => pick(() => actions.openCloud('save'))}>Save to cloud…</button>
           </div>
         {/if}
       </div>
