@@ -8,6 +8,8 @@
   import { onMount } from 'svelte'
   import Lightbox from './lib/media/Lightbox.svelte'
   import type { MediaItem } from './lib/model/types'
+  import { bundleParam } from './lib/remote/fetchBundle'
+  import CloudDialog from './lib/remote/CloudDialog.svelte'
   import { mediaCaptions } from './lib/model/mediaRefs'
 
   let dragging = $state(false)
@@ -40,8 +42,15 @@
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
-  onMount(() => {
-    diary.restore()
+  onMount(async () => {
+    await diary.restore()
+    // A shared link (?bundle=…) opens that diary. Drop the parameter so a reload restores
+    // the autosaved copy instead of downloading again.
+    const link = bundleParam(location.search)
+    if (link) {
+      history.replaceState(null, '', location.pathname + location.hash)
+      openUrl(link)
+    }
   })
 
   const DISCARD =
@@ -53,8 +62,16 @@
     diary.openFiles(files)
   }
 
+  let cloudMode = $state<'open' | 'save' | undefined>()
+
+  function openUrl(url: string) {
+    if (diary.dirty && !confirm(DISCARD)) return
+    diary.openUrl(url)
+  }
+
   const actions: BookActions = {
     openFiles,
+    openUrl,
     toggleEditing: () => (diary.editing = !diary.editing),
     updateDiary: (patch) => diary.updateDiary(patch),
     updateEntry: (id, patch) => diary.updateEntry(id, patch),
@@ -63,6 +80,10 @@
     addPhotos: (entryId, files) => diary.addPhotos(entryId, files),
     removeMedia: (entryId, mediaId) => diary.removeMedia(entryId, mediaId),
     openMedia,
+    openCloud: (mode) => {
+      if (mode === 'open' && diary.dirty && !confirm(DISCARD)) return
+      cloudMode = mode
+    },
     exportDiary: async () => {
       try {
         await diary.export()
@@ -144,6 +165,16 @@
   {actions}
 />
 </div>
+
+{#if cloudMode}
+  <CloudDialog
+    mode={cloudMode}
+    diary={diary.current}
+    onOpen={(store, key) => diary.openFromCloud(store, key)}
+    onSave={(store, name) => diary.saveToCloud(store, name)}
+    onClose={() => (cloudMode = undefined)}
+  />
+{/if}
 
 {#if lightboxItems}
   <Lightbox

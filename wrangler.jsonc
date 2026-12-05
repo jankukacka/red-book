@@ -8,5 +8,7 @@
     "directory": "./dist",
     // Single page app: unknown paths serve index.html.
     "not_found_handling": "single-page-application"
-  }
+  },
+  // Required by `wrangler preview` (branch preview deployments). Empty = same settings as production.
+  "previews": {}
 }
