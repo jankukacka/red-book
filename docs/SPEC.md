@@ -155,6 +155,12 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
    - 9c ✅ Share links: 🔗 next to a diary in the Cloud list signs a presigned `GET` (1 hour, 1 day or 7 days, the S3 maximum) and gives an app link `<app>?bundle=<presigned url>` to copy. Anyone with the link can open the diary until it expires; the storage enforces it.
    - Later: permanent public links (public object with an unguessable key, or a custom domain), WebDAV provider (Nextcloud), OAuth drives, bundle encryption (key in the URL fragment).
 
+10. **Strava import** (bring-your-own Strava app, no backend). Not started.
+   - 10a Connect: dialog for client id + secret (session-only, like S3 keys), OAuth redirect with `scope=activity:read_all`, code exchanged and refreshed in the browser, `?code=` removed from the URL after.
+   - 10b Pick activities: paged list, import selected ones as entries (name → title, description → text, GPX synthesized from streams `latlng,time,altitude`).
+   - 10c Photos: `/activities/{id}/photos` → media items (position from `location`, time from `created_at`), through the normal photo import path.
+   - Still to verify: CORS on `/api/v3/*` (with `Authorization`) and on the photo CDN; Strava API terms for sharing bundles built from API data.
+
 Later / maybe: elevation profile, FIT import, 3D terrain fly-along, camera clock offset, drop photos on the diary to auto-assign them to entries by time/position, decode photos in a Web Worker (HEIC is slow on the main thread).
 
 ## Decisions log
@@ -201,6 +207,7 @@ Later / maybe: elevation profile, FIT import, 3D terrain fly-along, camera clock
 - 2026-12-05: Open by URL downloads the whole zip into memory (progress shown, 1 GiB cap) instead of range-reading it, so it flows through the same path as a local zip, including autosave (which stores the zip). Range reads can come later if bundles get big. Requests send no credentials and no referrer; only https links (http for localhost) without embedded logins are accepted.
 - 2026-12-05: Cloud connection: the key id and secret live in memory only (the form uses `autocomplete` username/current-password for password managers); endpoint, region and bucket are remembered in localStorage. "Connect" verifies with a list call. Path-style URLs (`endpoint/bucket/key`), which R2, B2 and MinIO accept. Disconnect forgets the key. Saving to the cloud counts as exported (clears "Not exported").
 - 2026-12-05: Share links are the app's own address plus `?bundle=<presigned URL>`, so a friend needs no account or key. The signed URL is removed from the address bar after opening (slice 9a). The link is a bearer secret: the dialog says to keep it private. Revoking early means deleting the object or rotating the key. Expiry is chosen per link; default 7 days.
+- 2026-12-05: Strava import uses the user's own Strava API app, not one shipped with Red Book: the client secret is then the user's, entered like the S3 keys, so no backend is needed. Verified: `POST https://www.strava.com/oauth/token` answers CORS preflight with `access-control-allow-origin: *` (allow-headers `content-type`, methods `POST`), so the token exchange works from the browser. Bulk-export import was rejected as the main route (manual, delayed); it may return as a fallback. The GPX is synthesized from API streams (the API has no GPX download), so "original GPX" is not literally original for these entries.
 - 2026-12-03: Nothing is saved automatically yet. (Superseded by autosave, 8b.) "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions
