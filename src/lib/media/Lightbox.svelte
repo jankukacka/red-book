@@ -224,4 +224,23 @@
   .name {
     color: #eee;
   }
+
+  /* Small screens: the photo takes the full width; arrows float over it. */
+  @media (max-width: 800px) {
+    .stage {
+      padding-inline: 0;
+    }
+
+    button.nav {
+      background: rgb(0 0 0 / 0.4);
+    }
+
+    .prev {
+      left: 0.4rem;
+    }
+
+    .next {
+      right: 0.4rem;
+    }
+  }
 </style>

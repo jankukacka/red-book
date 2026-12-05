@@ -193,12 +193,14 @@
   .app {
     display: grid;
     grid-template-rows: 1fr auto;
+    /* minmax(0, …): a wide toolbar scrolls itself instead of widening the page. */
+    grid-template-columns: minmax(0, 1fr);
     height: 100dvh;
   }
 
   .layout {
     display: grid;
-    grid-template-columns: 1fr 1fr;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
     min-height: 0;
   }
 
@@ -227,7 +229,7 @@
 
   @media (max-width: 800px) {
     .layout {
-      grid-template-columns: 1fr;
+      grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 45fr 55fr;
     }
 

@@ -23,10 +23,19 @@
   let link = $state('')
   /** The open dropdown menu, if any. The link form is a popover of its own. */
   let menu = $state<'open' | 'export' | undefined>()
+  let toolbar: HTMLElement
+  /** Menus are placed against the bar, not inside the scrolling button row (which would clip
+   *  them): offset of the menu's right edge from the bar's, so it lines up with its button. */
+  let menuRight = $state(0)
 
-  function toggle(which: 'open' | 'export') {
+  function toggle(which: 'open' | 'export', e: MouseEvent) {
     showLink = false
     menu = menu === which ? undefined : which
+    if (menu) {
+      const button = (e.currentTarget as HTMLElement).getBoundingClientRect()
+      const bar = toolbar.getBoundingClientRect()
+      menuRight = Math.max(0, bar.right - button.right)
+    }
   }
 
   /** Run a menu entry and close the menu. */
@@ -61,9 +70,9 @@
 <svelte:window onclick={onWindowClick} />
 
 <!-- App bar along the bottom of the page: name on the left, status and actions on the right. -->
-<footer class="toolbar">
+<footer class="toolbar" bind:this={toolbar}>
   <span class="app-name">Red Book</span>
-  <div class="buttons">
+  <div class="buttons" onscroll={() => (menu = undefined)}>
     {#if busy}
       <span class="status">{busy}</span>
     {:else if dirty}
@@ -76,13 +85,13 @@
     <div class="menu">
       <button
         type="button"
-        onclick={() => toggle('open')}
+        onclick={(e) => toggle('open', e)}
         disabled={loading}
         aria-haspopup="true"
         aria-expanded={menu === 'open'}>{loading ? 'Opening…' : 'Open ▴'}</button
       >
       {#if menu === 'open'}
-        <div class="menu-list" role="menu">
+        <div class="menu-list" role="menu" style:right="{menuRight}px">
           <button type="button" role="menuitem" onclick={() => pick(() => input.click())}>
             {editing ? 'Add GPX or open zip…' : 'From file…'}
           </button>
@@ -98,13 +107,13 @@
       <div class="menu">
         <button
           type="button"
-          onclick={() => toggle('export')}
+          onclick={(e) => toggle('export', e)}
           disabled={!!busy}
           aria-haspopup="true"
           aria-expanded={menu === 'export'}>Export ▴</button
         >
         {#if menu === 'export'}
-          <div class="menu-list" role="menu">
+          <div class="menu-list" role="menu" style:right="{menuRight}px">
             <button type="button" role="menuitem" onclick={() => pick(actions.exportDiary)}>Download zip</button>
             <button type="button" role="menuitem" onclick={() => pick(() => actions.openCloud('save'))}>Save to cloud…</button>
           </div>
@@ -140,21 +149,29 @@
     border-top: 1px solid var(--border);
   }
 
+  /* Scrolls sideways (scrollbar hidden) when the buttons don't fit, e.g. on phones.
+     Not positioned, so the menus inside are placed against the bar and not clipped. */
   .buttons {
     display: flex;
     align-items: center;
     gap: 0.35rem;
     min-width: 0;
+    padding-block: 2px;
+    overflow-x: auto;
+    scrollbar-width: none;
   }
 
-  .menu {
-    position: relative;
+  .buttons::-webkit-scrollbar {
+    display: none;
+  }
+
+  .app-name {
+    flex-shrink: 0;
   }
 
   /* The bar is at the bottom of the page, so menus open upwards. */
   .menu-list {
     position: absolute;
-    right: 0;
     bottom: calc(100% + 0.4rem);
     z-index: 5;
     display: grid;
@@ -211,12 +228,11 @@
   }
 
   .status {
+    flex-shrink: 0;
     margin-right: 0.4rem;
-    overflow: hidden;
     font-size: 0.8rem;
     color: var(--text-muted);
     white-space: nowrap;
-    text-overflow: ellipsis;
   }
 
   .dirty::before {
