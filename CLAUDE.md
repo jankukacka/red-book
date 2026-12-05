@@ -17,7 +17,7 @@ Client-side app for outdoor trip diaries (GPX + text + photos), shared as zip bu
 
 ## Layout
 
-- `src/App.svelte`: split layout (map | book)
+- `src/App.svelte`: split layout (map | book) above a bottom app bar (`book/Toolbar.svelte`)
 - `src/lib/map/`: MapLibre components
 - `src/lib/book/`: diary reading panel
 - `src/lib/model/`: domain types and pure logic (unit-tested, no UI)

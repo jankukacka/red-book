@@ -15,7 +15,7 @@ export class ImageDecodeError extends Error {
 
 /**
  * Decode with orientation applied. Uses the browser's decoder; HEIC (which only Safari
- * reads natively) falls back to libheif compiled to JS, loaded on first use (~3 MB).
+ * reads natively) falls back to libheif (WebAssembly), loaded on first use.
  */
 export async function decodeImage(blob: Blob): Promise<ImageBitmap> {
   try {
@@ -24,11 +24,56 @@ export async function decodeImage(blob: Blob): Promise<ImageBitmap> {
     if (!(await isHeic(blob))) throw new ImageDecodeError('This image format is not supported.')
   }
   try {
-    // CSP build: no eval, so a strict Content-Security-Policy won't break it later.
-    const { heicTo } = await import('heic-to/csp')
-    return await heicTo({ blob, type: 'bitmap', options: { imageOrientation: 'from-image' } })
+    return await decodeHeic(blob)
   } catch {
     throw new ImageDecodeError('Could not decode this HEIC photo.')
+  }
+}
+
+type Libheif = import('libheif-js/libheif-wasm/libheif-bundle.mjs').Libheif
+let libheif: Promise<Libheif> | undefined
+
+/** libheif compiled to WebAssembly (~2 MB chunk incl. the embedded .wasm), loaded once. */
+function loadLibheif(): Promise<Libheif> {
+  libheif ??= import('libheif-js/libheif-wasm/libheif-bundle.mjs')
+    .then((m) => m.default())
+    .catch((e) => {
+      libheif = undefined // let a later photo retry
+      throw e
+    })
+  return libheif
+}
+
+/**
+ * HEIC decodes run one at a time: they are single-threaded anyway, and each holds a
+ * full-resolution image in the WebAssembly heap.
+ */
+let heicQueue: Promise<unknown> = Promise.resolve()
+
+function decodeHeic(blob: Blob): Promise<ImageBitmap> {
+  const run = heicQueue.then(() => decodeHeicNow(blob))
+  heicQueue = run.catch(() => {})
+  return run
+}
+
+/** Full-resolution decode of the primary image; libheif applies the file's rotation. */
+async function decodeHeicNow(blob: Blob): Promise<ImageBitmap> {
+  const lib = await loadLibheif()
+  const decoder = new lib.HeifDecoder()
+  const images = decoder.decode(new Uint8Array(await blob.arrayBuffer()))
+  try {
+    const image = images.find((i) => i.is_primary()) ?? images[0]
+    if (!image) throw new Error('No image in the HEIC file.')
+    const pixels = new ImageData(image.get_width(), image.get_height())
+    await new Promise<void>((resolve, reject) =>
+      image.display(pixels, (result) => (result ? resolve() : reject(new Error('HEIC decode failed.')))),
+    )
+    return await createImageBitmap(pixels)
+  } finally {
+    for (const i of images) i.free()
+    // HeifDecoder has no free(); release its context (the parsed file) ourselves.
+    if (decoder.decoder) lib.heif_context_free(decoder.decoder)
+    decoder.decoder = null
   }
 }
 

@@ -4,10 +4,18 @@
   let {
     items,
     index = $bindable(),
+    captions,
     onClose,
-  }: { items: MediaItem[]; index: number; onClose: () => void } = $props()
+  }: {
+    items: MediaItem[]
+    index: number
+    /** From the entry text, by media id. */
+    captions?: Map<string, string>
+    onClose: () => void
+  } = $props()
 
   const item = $derived(items[index])
+  const caption = $derived(item && captions?.get(item.id))
   let src = $state<string | undefined>()
   let error = $state<string | undefined>()
   /** Fit to screen vs. actual size (scrollable). */
@@ -65,7 +73,7 @@
       <!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_noninteractive_element_interactions -->
       <img
         {src}
-        alt={item.fileName}
+        alt={caption ?? item.fileName}
         title={zoomed ? 'Click to fit' : 'Click for actual size'}
         onclick={() => (zoomed = !zoomed)}
       />
@@ -84,6 +92,7 @@
 
   {#if item}
     <footer>
+      {#if caption}<p class="caption">{caption}</p>{/if}
       <span>{index + 1} / {items.length}</span>
       <span class="name">{item.fileName}</span>
       {#if item.time !== undefined}<span>{timeFormat.format(item.time)}</span>{/if}
@@ -201,6 +210,15 @@
     padding: 0.6rem 1rem 0.9rem;
     font-size: 0.85rem;
     color: #bbb;
+  }
+
+  .caption {
+    flex-basis: 100%;
+    margin: 0;
+    text-align: center;
+    font-family: var(--font-book);
+    font-size: 1.05rem;
+    color: #f4f1ea;
   }
 
   .name {
