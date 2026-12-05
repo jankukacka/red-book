@@ -72,3 +72,7 @@ For saving and listing, the bucket's CORS rule must also allow `PUT`, `DELETE`, 
 ```
 
 Use an API token/key scoped to that one bucket. The app never stores the key.
+
+## Branch previews
+
+Workers Builds can deploy non-`master` branches as previews with `npx wrangler preview`. That command needs a `previews` block in `wrangler.jsonc` (ours is empty: same assets and settings as production). Previews don't touch the production Worker; only `master` deploys to it.
