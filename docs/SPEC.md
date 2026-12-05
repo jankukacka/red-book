@@ -155,7 +155,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
    - 9c ✅ Share links: 🔗 next to a diary in the Cloud list signs a presigned `GET` (1 hour, 1 day or 7 days, the S3 maximum) and gives an app link `<app>?bundle=<presigned url>` to copy. Anyone with the link can open the diary until it expires; the storage enforces it.
    - Later: permanent public links (public object with an unguessable key, or a custom domain), WebDAV provider (Nextcloud), OAuth drives, bundle encryption (key in the URL fragment).
 
-10. **Strava import** (bring-your-own Strava app, no backend), `src/lib/strava/`. Built and tested against mocked Strava endpoints; **not yet tried against the real API**.
+10. **Strava import** (bring-your-own Strava app, no backend), `src/lib/strava/`. Built and tested against mocked Strava endpoints; **not yet tried against the real API, and parked**: the Strava API requires a paid Strava subscription, which the author doesn't have, so it can't be tested or used. Kept on branch `claude/eloquent-heisenberg-f99c4a`, not merged to `master`.
    - 10a ✅ Connect: "Open ▴ → From Strava…" dialog for client id + secret, OAuth redirect with `scope=activity:read_all`, code exchanged and tokens refreshed in the browser, `?code=&state=` removed from the URL after.
    - 10b ✅ Pick activities (paged list, no-GPS ones disabled) and import them as entries: name → title, description → text, GPX synthesized from streams `latlng,time,altitude`. Already-imported activities are skipped.
    - 10c ✅ Photos: `/activities/{id}/photos` → media items through the normal photo import (position from `location`, time from `created_at`), listed as a strip at the end of the text with their captions.
