@@ -60,7 +60,11 @@
       ? 'Placed by GPS'
       : m.placement === 'time'
         ? 'Placed by time on the track'
-        : 'Not on the map'
+        : m.placement === 'manual'
+          ? 'Placed manually'
+          : m.position
+            ? 'On the map'
+            : 'Not on the map'
 </script>
 
 <svelte:window onkeydown={onKeydown} />

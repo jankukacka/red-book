@@ -31,8 +31,8 @@ export interface LatLon {
   lon: number
 }
 
-/** How a photo's position was found: EXIF GPS, or its time matched against the track. */
-export type Placement = 'gps' | 'time'
+/** How a photo's position was found: EXIF GPS, its time matched against the track, or set by hand on the map. */
+export type Placement = 'gps' | 'time' | 'manual'
 
 /** A photo (videos later) belonging to an entry. */
 export interface MediaItem {
