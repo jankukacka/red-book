@@ -7,6 +7,8 @@ export interface EntryActions {
   updateEntry(id: string, patch: EntryPatch): void
   removeEntry(id: string): void
   moveEntry(id: string, delta: -1 | 1): void
+  /** Swap the entry's GPX for another file, keeping its text and photos. */
+  replaceTrack(id: string, file: File): void
   addPhotos(entryId: string, files: File[]): void
   removeMedia(entryId: string, mediaId: string): void
   /** Start placing a photo by hand: the next click on the map sets its position. */

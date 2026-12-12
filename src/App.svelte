@@ -98,6 +98,7 @@
     updateEntry: (id, patch) => diary.updateEntry(id, patch),
     removeEntry: (id) => diary.removeEntry(id),
     moveEntry: (id, delta) => diary.moveEntry(id, delta),
+    replaceTrack: (id, file) => diary.replaceTrack(id, file),
     addPhotos: (entryId, files) => diary.addPhotos(entryId, files),
     removeMedia: (entryId, mediaId) => diary.removeMedia(entryId, mediaId),
     startPlacing: (entryId, mediaId) => (placing = { entryId, mediaId }),

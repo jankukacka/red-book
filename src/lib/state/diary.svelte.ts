@@ -2,7 +2,7 @@ import { exportDiaryZip, exportFileName } from '../bundle/export'
 import { loadDiaryFromZip } from '../bundle/load'
 import type { DiaryPatch, EntryPatch } from '../book/actions'
 import { importPhoto, mapLimit } from '../media/import'
-import { buildEntry, fileStem, sortEntries, sortMedia } from '../model/entry'
+import { buildEntry, fileStem, replaceTrack, sortEntries, sortMedia } from '../model/entry'
 import { removeMediaRefs } from '../model/mediaRefs'
 import { fetchBundle, parseBundleUrl } from '../remote/fetchBundle'
 import { DIARY_PREFIX, type S3Store } from '../remote/s3'
@@ -211,6 +211,31 @@ class DiaryState {
       ;[next[i], next[j]] = [next[j], next[i]]
       return next
     })
+  }
+
+  /** Swap an entry's GPX; text and photos stay, photos placed by time are matched again. */
+  async replaceTrack(entryId: string, file: File) {
+    const old = this.current?.entries.find((e) => e.id === entryId)
+    if (!old) return
+    const messages: string[] = []
+    try {
+      if (!/\.gpx$/i.test(file.name)) throw new Error('not a GPX file.')
+      const { entry, placed, unplaced } = replaceTrack(old, {
+        gpx: await file.text(),
+        gpxFile: file,
+        trackSource: file.name,
+      })
+      this.mapEntries((entries) => entries.map((e) => (e.id === entryId ? entry : e)))
+      if (placed > 0) messages.push(`${placed} photos placed on the new track by their time.`)
+      if (unplaced > 0) {
+        messages.push(
+          `${unplaced} photos no longer match the track by time and are off the map; place them by hand with ⌖.`,
+        )
+      }
+    } catch (e) {
+      messages.push(`${file.name}: ${errorText(e)}`)
+    }
+    this.messages = messages
   }
 
   /** Import photos into an entry: EXIF, placement on its track, thumbnails. */
