@@ -9,7 +9,7 @@
   } from './maplibre'
   import 'maplibre-gl/dist/maplibre-gl.css'
   import { onMount } from 'svelte'
-  import type { Bounds, Entry, MediaItem, Track } from '../model/types'
+  import type { Bounds, Entry, LatLon, MediaItem, Track } from '../model/types'
   import { containsBounds, unionBounds } from '../model/stats'
   import { thumbUrl } from '../media/urls'
   import { ACTIVE_TRACK_COLOR, HOVER_TRACK_COLOR, MAP_STYLE_URL, TRACK_COLOR } from './config'
@@ -20,6 +20,8 @@
     activeId,
     onSelect,
     onPhotoSelect,
+    placing = false,
+    onPlace,
   }: {
     entries: Entry[]
     activeId: string | undefined
@@ -27,6 +29,9 @@
     onSelect: (entryId: string) => void
     /** A photo marker was clicked. */
     onPhotoSelect: (entryId: string, mediaId: string) => void
+    /** Placing a photo by hand: a click anywhere picks its position; tracks and photos ignore the pointer. */
+    placing?: boolean
+    onPlace?: (position: LatLon) => void
   } = $props()
 
   const photoStroke = (id: string | undefined) =>
@@ -179,7 +184,18 @@
       thumbUrl(item).then((url) => (img.src = url), () => img.remove())
     }
 
+    const clearHover = () => {
+      hoverKey = undefined
+      setHoverState(undefined)
+      popup.remove()
+    }
+
     m.on('mousemove', (e) => {
+      if (placing) {
+        if (hoverKey !== undefined || hoverState) clearHover()
+        m.getCanvas().style.cursor = 'crosshair'
+        return
+      }
       const hit = hitTest(m, e)
       const key = hit && (hit.kind === 'photo' ? `p:${hit.mediaId}` : `t:${hit.entryId}`)
       m.getCanvas().style.cursor = hit ? 'pointer' : ''
@@ -203,13 +219,14 @@
       }
     })
 
-    m.getCanvas().addEventListener('mouseleave', () => {
-      hoverKey = undefined
-      setHoverState(undefined)
-      popup.remove()
-    })
+    m.getCanvas().addEventListener('mouseleave', clearHover)
 
     m.on('click', (e) => {
+      if (placing) {
+        const { lat, lng } = e.lngLat.wrap()
+        onPlace?.({ lat, lon: lng })
+        return
+      }
       const hit = hitTest(m, e)
       if (hit?.kind === 'photo') onPhotoSelect(hit.entryId, hit.mediaId)
       else if (hit?.kind === 'track') onSelect(hit.entryId)
@@ -247,6 +264,11 @@
     map.setFilter('active-track-casing', filter)
     map.setFilter('active-track-line', filter)
     map.setPaintProperty('photos', 'circle-stroke-color', photoStroke(activeId))
+  })
+
+  $effect(() => {
+    if (!ready || !map) return
+    map.getCanvas().style.cursor = placing ? 'crosshair' : ''
   })
 
   // Keep the active track in view: if it isn't fully visible, fit it (after it settles).

@@ -9,6 +9,8 @@ export interface EntryActions {
   moveEntry(id: string, delta: -1 | 1): void
   addPhotos(entryId: string, files: File[]): void
   removeMedia(entryId: string, mediaId: string): void
+  /** Start placing a photo by hand: the next click on the map sets its position. */
+  startPlacing(entryId: string, mediaId: string): void
   /**
    * Open the lightbox on this photo. Browses `order` (media ids, e.g. the photos in the
    * text) if given, otherwise all of the entry's photos.

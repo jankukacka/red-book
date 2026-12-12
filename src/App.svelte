@@ -7,14 +7,15 @@
   import { diary } from './lib/state/diary.svelte'
   import { onMount } from 'svelte'
   import Lightbox from './lib/media/Lightbox.svelte'
-  import type { MediaItem } from './lib/model/types'
+  import MediaThumb from './lib/media/MediaThumb.svelte'
+  import type { LatLon, MediaItem } from './lib/model/types'
   import { bundleParam } from './lib/remote/fetchBundle'
   import CloudDialog from './lib/remote/CloudDialog.svelte'
   import { mediaCaptions } from './lib/model/mediaRefs'
 
   let dragging = $state(false)
 
-  // Lightbox: raw, so MediaItems keep their identity (thumbnail cache is keyed by them).
+  // Lightbox: raw, so MediaItems keep their identity.
   let lightboxItems = $state.raw<MediaItem[] | undefined>()
   let lightboxIndex = $state(0)
   let lightboxCaptions = $state.raw<Map<string, string>>()
@@ -32,6 +33,26 @@
     lightboxCaptions = mediaCaptions(entry?.text)
     lightboxIndex = index
   }
+  /** A photo waiting for a click on the map (manual placement, edit mode only). */
+  let placing = $state<{ entryId: string; mediaId: string }>()
+  const placingItem = $derived(
+    placing &&
+      diary.current?.entries
+        .find((e) => e.id === placing!.entryId)
+        ?.media.find((m) => m.id === placing!.mediaId),
+  )
+
+  // Stop placing when leaving edit mode or when the photo is gone.
+  $effect(() => {
+    if (placing && (!diary.editing || !placingItem)) placing = undefined
+  })
+
+  function place(position: LatLon | undefined) {
+    if (!placing) return
+    diary.placeMedia(placing.entryId, placing.mediaId, position)
+    placing = undefined
+  }
+
   /** Entry at the reading line of the book; highlighted on the map. */
   let activeEntryId = $state<string | undefined>()
   let bookPane: HTMLElement
@@ -79,6 +100,7 @@
     moveEntry: (id, delta) => diary.moveEntry(id, delta),
     addPhotos: (entryId, files) => diary.addPhotos(entryId, files),
     removeMedia: (entryId, mediaId) => diary.removeMedia(entryId, mediaId),
+    startPlacing: (entryId, mediaId) => (placing = { entryId, mediaId }),
     openMedia,
     openCloud: (mode) => {
       if (mode === 'open' && diary.dirty && !confirm(DISCARD)) return
@@ -98,6 +120,10 @@
   }
 
   // Changes are autosaved; only warn if the last one hasn't been written yet.
+  function onKeydown(e: KeyboardEvent) {
+    if (e.key === 'Escape' && placing && !lightboxItems) placing = undefined
+  }
+
   function onBeforeUnload(e: BeforeUnloadEvent) {
     if (diary.saving) e.preventDefault()
   }
@@ -130,6 +156,7 @@
   ondragleave={onDragLeave}
   ondrop={onDrop}
   onbeforeunload={onBeforeUnload}
+  onkeydown={onKeydown}
 />
 
 <div class="app">
@@ -140,7 +167,21 @@
       activeId={activeEntryId}
       onSelect={scrollToEntry}
       onPhotoSelect={openMedia}
+      placing={!!placingItem}
+      onPlace={place}
     />
+    {#if placingItem}
+      <div class="placing-bar" role="status">
+        <span class="placing-thumb"><MediaThumb item={placingItem} alt="" /></span>
+        <span class="placing-text">
+          Click the map to place <strong>{placingItem.fileName}</strong>
+        </span>
+        {#if placingItem.position}
+          <button type="button" onclick={() => place(undefined)}>Remove from map</button>
+        {/if}
+        <button type="button" onclick={() => (placing = undefined)}>Cancel</button>
+      </div>
+    {/if}
   </section>
   <section
     class="book-pane"
@@ -207,6 +248,57 @@
   .map-pane {
     position: relative;
     min-height: 0;
+  }
+
+  .placing-bar {
+    position: absolute;
+    top: 0.6rem;
+    left: 50%;
+    transform: translateX(-50%);
+    z-index: 2;
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    max-width: calc(100% - 5rem);
+    padding: 0.35rem 0.5rem 0.35rem 0.35rem;
+    font-family: var(--font-ui);
+    font-size: 0.85rem;
+    color: var(--text);
+    background: #fff;
+    border: 1px solid var(--accent);
+    border-radius: 8px;
+    box-shadow: 0 2px 8px rgb(0 0 0 / 0.2);
+  }
+
+  .placing-thumb {
+    flex: none;
+    width: 2.2rem;
+    height: 2.2rem;
+    border-radius: 4px;
+    overflow: hidden;
+  }
+
+  .placing-text {
+    min-width: 0;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .placing-bar button {
+    flex: none;
+    font: inherit;
+    padding: 0.25rem 0.6rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: #fff;
+    color: var(--text);
+    cursor: pointer;
+  }
+
+  .placing-bar button:hover {
+    border-color: var(--accent);
+    color: var(--accent);
   }
 
   .book-pane {

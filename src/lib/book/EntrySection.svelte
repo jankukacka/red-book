@@ -2,7 +2,7 @@
   import { tick } from 'svelte'
   import { formatDate, formatDistance, formatDuration, formatElevation } from '../format'
   import { insertMediaRef, referencedMediaIds } from '../model/mediaRefs'
-  import type { Entry } from '../model/types'
+  import type { Entry, MediaItem } from '../model/types'
   import type { EntryActions } from './actions'
   import { autosize } from './autosize'
   import EntryText from './EntryText.svelte'
@@ -58,6 +58,20 @@
     textarea.setSelectionRange(result.cursor, result.cursor)
     // Let autosize grow it for the new content.
     textarea.dispatchEvent(new Event('input'))
+  }
+
+  function placementBadge(item: MediaItem): { icon: string; title: string } {
+    if (!item.position) return { icon: '—', title: 'Not on the map. Place it with ⌖.' }
+    switch (item.placement) {
+      case 'gps':
+        return { icon: '📍', title: 'On the map (GPS)' }
+      case 'time':
+        return { icon: '🕒', title: 'On the map (matched by time)' }
+      case 'manual':
+        return { icon: '📌', title: 'On the map (placed manually)' }
+      default:
+        return { icon: '📍', title: 'On the map' }
+    }
   }
 
   function removePhoto(mediaId: string) {
@@ -164,16 +178,17 @@
               <span
                 class="badge"
                 class:off-map={!item.position}
-                title={item.placement === 'gps'
-                  ? 'On the map (GPS)'
-                  : item.placement === 'time'
-                    ? 'On the map (matched by time)'
-                    : 'Not on the map: no GPS and no matching time'}
-                >{item.placement === 'gps' ? '📍' : item.placement === 'time' ? '🕒' : '—'}</span
+                title={placementBadge(item).title}>{placementBadge(item).icon}</span
               >
               {#if inText.has(item.id)}
                 <span class="in-text" title="Used in the text">Aa</span>
               {/if}
+              <button
+                type="button"
+                class="place"
+                title={item.position ? 'Move on the map' : 'Place on the map'}
+                onclick={() => actions.startPlacing(entry.id, item.id)}>⌖</button
+              >
               <button
                 type="button"
                 class="insert"
@@ -411,7 +426,8 @@
     transition: opacity 0.15s;
   }
 
-  .insert {
+  .insert,
+  .place {
     position: absolute;
     right: 0.2rem;
     bottom: 0.2rem;
@@ -426,6 +442,13 @@
     cursor: pointer;
     opacity: 0;
     transition: opacity 0.15s;
+  }
+
+  .place {
+    right: 2rem;
+    background: #fff;
+    color: var(--text);
+    box-shadow: 0 0 0 1px var(--border);
   }
 
   .in-text {
@@ -443,8 +466,10 @@
 
   .tray li:hover .remove,
   .tray li:hover .insert,
+  .tray li:hover .place,
   .remove:focus-visible,
-  .insert:focus-visible {
+  .insert:focus-visible,
+  .place:focus-visible {
     opacity: 1;
   }
 

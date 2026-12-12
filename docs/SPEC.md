@@ -99,6 +99,7 @@ diary.zip
 }
 ```
 
+- `placement` says how `position` was found: `gps` (EXIF), `time` (matched to the track) or `manual` (placed by hand on the map). An unknown value is dropped; the position still counts.
 - Media fields other than `id`, `type`, `file` are optional. No `position` → the photo is not on the map. Media ids are unique across the whole diary.
 - Unknown media `type` (e.g. `video` in a newer bundle) is skipped with a warning, not rejected. A missing `thumb` is generated on the fly.
 
@@ -142,6 +143,7 @@ Each slice is small and usable on its own. Order may change. Mark done slices wi
 4. **Photos.**
    - 4a ✅ Add photos to an entry (edit mode), EXIF GPS/time placement, thumbnails, map markers (hover preview, click → lightbox), lightbox (←/→, click to zoom), bundle read/write with resize.
    - 4b ✅ Embed photos in the text (`![caption](media:id)`, a paragraph of only photos → strip), insert at the cursor from the tray, browse the text's photos in the lightbox.
+   - 4c ✅ Place photos by hand: ⌖ in the tray, then click the map (`placement: "manual"`).
 5. **Videos.** Same as photos: poster frames, metadata via `mp4box.js`.
 6. ✅ **Map ↔ book linking.** Scrolling highlights the active entry (map + heading bar). Click a track to scroll to its entry. Hover shows the title. The map follows the active track when it's out of view.
 7. **Multiple diaries.** Open several zips, overlay them with a colour per diary, switch between them.
@@ -171,13 +173,13 @@ Later / maybe: elevation profile, FIT import, 3D terrain fly-along, camera clock
 - 2026-12-03: Editing is an "Edit" toggle on the same page. Diary title and description, entry titles and text become inputs in place. Entries can be reordered (↑/↓) and removed. Text editor is a plain Markdown textarea that grows with its content.
 - 2026-12-03: Entry ids are readable slugs (from the GPX file name for new entries, unique within the diary). Export writes `tracks/<id>.gpx` (the original GPX, byte for byte) and `entries/<id>.md` (only if there is text). Entry titles are always written to the manifest.
 - 2026-12-03: Export = in-memory zip + browser download, named after the diary title. Streaming to disk (`showSaveFilePicker`) waits until media makes bundles big.
-- 2026-12-03: Photo placement (slice 4): EXIF GPS if present, else match the photo time to the track timestamps. Older trips may only have hand-drawn GPX without times, and photos without GPS. Those photos belong to the entry text only and are not shown on the map. No manual placing on the map for now.
+- 2026-12-03: Photo placement (slice 4): EXIF GPS if present, else match the photo time to the track timestamps. Older trips may only have hand-drawn GPX without times, and photos without GPS. Those photos belong to the entry text only and are not shown on the map. (Manual placing added 2026-12-12, see below.)
 - 2026-12-03: Photos are shrunk on export to max 2560 px on the longest side, so portrait photos don't end up huge.
 - 2026-12-03: Map shows all tracks in grey; the active entry is red and drawn on top. Active = the entry at the reading line near the top of the book pane (scrollspy, like a docs side nav). At the bottom of the book, the last entry is active.
 - 2026-12-04: The book marks the active entry with a red bar beside its heading.
 - 2026-12-04: Clicking a track smooth-scrolls the book to its entry; the scrollspy then makes it active, so there's one source of truth for "active". Hovering a track darkens it and shows its title. The hit area is wider than the line.
 - 2026-12-04: The map follows the active entry only if its track isn't fully in view, after 400 ms of no change (so smooth scrolling through several entries doesn't make the map jump) and never while the map is moving. Typing doesn't move the map.
-- 2026-12-04: Photos are added per entry ("Add photos…" in edit mode). The tray shows each photo's placement: 📍 GPS, 🕒 matched by time, — not on the map.
+- 2026-12-04: Photos are added per entry ("Add photos…" in edit mode). The tray shows each photo's placement: 📍 GPS, 🕒 matched by time, 📌 placed manually, — not on the map.
 - 2026-12-04: Time matching interpolates between track points (also across pauses). Photos up to 30 min before the start / after the end snap to the track's ends; further away → not placed. EXIF times without a time zone offset are assumed to be in the browser's local zone. A camera clock offset setting may come later.
 - 2026-12-04: Thumbnails are JPEG, not WebP (Safari can't encode WebP from canvas). Export keeps the original bytes if a photo is already a JPEG ≤ 2560 px (keeps EXIF and quality), otherwise re-encodes it (EXIF is dropped, but time/position live in the manifest).
 - 2026-12-04: Bundle media is read lazily from the open zip; the zip reader stays open while the diary is open. The whole export is still built in memory.
@@ -201,6 +203,7 @@ Later / maybe: elevation profile, FIT import, 3D terrain fly-along, camera clock
 - 2026-12-05: Open by URL downloads the whole zip into memory (progress shown, 1 GiB cap) instead of range-reading it, so it flows through the same path as a local zip, including autosave (which stores the zip). Range reads can come later if bundles get big. Requests send no credentials and no referrer; only https links (http for localhost) without embedded logins are accepted.
 - 2026-12-05: Cloud connection: the key id and secret live in memory only (the form uses `autocomplete` username/current-password for password managers); endpoint, region and bucket are remembered in localStorage. "Connect" verifies with a list call. Path-style URLs (`endpoint/bucket/key`), which R2, B2 and MinIO accept. Disconnect forgets the key. Saving to the cloud counts as exported (clears "Not exported").
 - 2026-12-05: Share links are the app's own address plus `?bundle=<presigned URL>`, so a friend needs no account or key. The signed URL is removed from the address bar after opening (slice 9a). The link is a bearer secret: the dialog says to keep it private. Revoking early means deleting the object or rotating the key. Expiry is chosen per link; default 7 days.
+- 2026-12-12: Manual photo placement. In edit mode each tray photo has ⌖ ("Place on the map" / "Move on the map"). The map then shows a bar ("Click the map to place …", Cancel, and Remove from map if it has a position) and a crosshair; the next click sets the position with `placement: "manual"`. Esc, leaving edit mode or removing the photo cancels. Tracks and photo markers ignore the pointer meanwhile. Any photo can be placed, including GPS/time ones (overrides them; the original isn't kept). Free placement, no snapping to the track. Tray badge 📌, lightbox "Placed manually". Map markers look the same as other photos.
 - 2026-12-03: Nothing is saved automatically yet. (Superseded by autosave, 8b.) "Not exported" indicator; the app warns before closing the tab, closing the diary or opening another zip with unexported changes. Real persistence is slice 8.
 
 ## Open questions

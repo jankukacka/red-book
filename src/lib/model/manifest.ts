@@ -38,7 +38,8 @@ const MediaSchema = v.object({
       lon: v.pipe(v.number(), v.minValue(-180), v.maxValue(180)),
     }),
   ),
-  placement: v.optional(v.picklist(['gps', 'time'])),
+  /** Unknown values (from a newer app) are dropped, not rejected: the position still counts. */
+  placement: v.fallback(v.optional(v.picklist(['gps', 'time', 'manual'])), undefined),
 })
 
 const ManifestEntrySchema = v.object({

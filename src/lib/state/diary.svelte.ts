@@ -7,7 +7,7 @@ import { removeMediaRefs } from '../model/mediaRefs'
 import { fetchBundle, parseBundleUrl } from '../remote/fetchBundle'
 import { DIARY_PREFIX, type S3Store } from '../remote/s3'
 import { uniqueSlug } from '../model/slug'
-import type { Diary, Entry, MediaItem } from '../model/types'
+import type { Diary, Entry, LatLon, MediaItem } from '../model/types'
 import { DraftStore } from '../storage/draft'
 import { idbKV } from '../storage/kv'
 
@@ -250,13 +250,31 @@ class DiaryState {
       const unplaced = added.filter((m) => !m.position).length
       if (unplaced > 0) {
         messages.push(
-          `${unplaced} of ${added.length} photos have no GPS and no time matching the track; they won't show on the map.`,
+          `${unplaced} of ${added.length} photos have no GPS and no time matching the track; place them by hand with ⌖ in the tray.`,
         )
       }
     } finally {
       this.busy = undefined
       this.messages = messages
     }
+  }
+
+  /** Put a photo on the map by hand (`position`), or take it off the map (`undefined`). */
+  placeMedia(entryId: string, mediaId: string, position: LatLon | undefined) {
+    this.mapEntries((entries) =>
+      entries.map((e) =>
+        e.id === entryId
+          ? {
+              ...e,
+              media: e.media.map((m) =>
+                m.id === mediaId
+                  ? { ...m, position, placement: position ? ('manual' as const) : undefined }
+                  : m,
+              ),
+            }
+          : e,
+      ),
+    )
   }
 
   /** Remove a photo from the entry, and its references from the text. */

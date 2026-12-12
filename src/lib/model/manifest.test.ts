@@ -60,6 +60,14 @@ describe('parseManifest media', () => {
     })
   })
 
+  it('accepts manual placement and drops unknown placements', () => {
+    const media = (placement: string) =>
+      parseManifest(withMedia({ ...photo, placement })).entries[0].media?.[0]
+    expect(media('manual')?.placement).toBe('manual')
+    expect(media('magic')?.placement).toBeUndefined()
+    expect(media('magic')?.position).toEqual({ lat: 49, lon: 13 })
+  })
+
   it('accepts unknown media types (skipped later by the loader)', () => {
     expect(() => parseManifest(withMedia({ ...photo, type: 'video' }))).not.toThrow()
   })
