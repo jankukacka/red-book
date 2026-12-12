@@ -239,11 +239,17 @@
   $effect(() => {
     if (!ready || !map) return
     const tracks = entries.map((e) => e.track)
-    if (tracks.length === drawnTracks.length && tracks.every((t, i) => t === drawnTracks[i])) return
+    const changed =
+      tracks.length === drawnTracks.length ? tracks.filter((t, i) => t !== drawnTracks[i]) : tracks
+    if (changed.length === 0) return
+    // One track swapped (GPX replaced): show that one, not the whole diary.
+    const swapped = tracks.length === drawnTracks.length && changed.length === 1
     drawnTracks = tracks
 
     map.getSource<GeoJSONSource>('tracks')?.setData(tracksToGeoJson(entries))
-    const bounds = unionBounds(entries.map((e) => e.bounds))
+    const bounds = swapped
+      ? entries.find((e) => e.track === changed[0])?.bounds
+      : unionBounds(entries.map((e) => e.bounds))
     if (bounds) map.fitBounds(bounds, { padding: 48, maxZoom: 15, duration: 800 })
   })
 

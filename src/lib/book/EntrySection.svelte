@@ -33,7 +33,15 @@
     if (confirm(`Remove "${entry.title}" from the diary?`)) actions.removeEntry(entry.id)
   }
 
-  // Only exists in edit mode.
+  // Only exist in edit mode.
+  let gpxInput = $state<HTMLInputElement>()
+
+  function onGpxChosen() {
+    const file = gpxInput?.files?.[0]
+    if (file) actions.replaceTrack(entry.id, file)
+    if (gpxInput) gpxInput.value = ''
+  }
+
   let photoInput = $state<HTMLInputElement>()
 
   function onPhotosChosen() {
@@ -102,6 +110,14 @@
             disabled={isLast}
             onclick={() => actions.moveEntry(entry.id, 1)}>↓</button
           >
+          <button type="button" title="Replace GPX…" onclick={() => gpxInput?.click()}>⇄</button>
+          <input
+            bind:this={gpxInput}
+            type="file"
+            accept=".gpx,application/gpx+xml"
+            hidden
+            onchange={onGpxChosen}
+          />
           <button type="button" title="Remove entry" onclick={remove}>✕</button>
         </div>
       {/if}
