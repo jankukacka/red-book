@@ -87,32 +87,38 @@
 
 <style>
   .book {
-    max-width: 42rem;
+    max-width: var(--book-width);
     margin: 0 auto;
-    padding: 2.5rem 2.5rem 6rem;
+    padding: calc(3 * var(--grid)) var(--book-pad-x) calc(6 * var(--grid));
   }
 
   header {
-    margin-bottom: 1.5rem;
+    margin-bottom: var(--grid);
   }
 
   h1,
   .title-input {
     font-family: var(--font-book);
-    font-size: 2.4rem;
+    font-size: 2.25rem;
     font-weight: 600;
-    line-height: 1.2;
-    margin: 0 0 0.5rem;
+    line-height: calc(3 * var(--grid));
+    margin: 0;
     color: var(--text);
+  }
+
+  /* Baseline onto the dots: 36px type on a three-dot line (see app.css). */
+  h1 {
+    position: relative;
+    top: 0.125rem;
   }
 
   .description,
   .description-input {
-    margin: 0 0 0.75rem;
+    margin: 0;
     font-family: var(--font-book);
     font-size: 1.125rem;
     font-style: italic;
-    line-height: 1.6;
+    line-height: calc(2 * var(--grid));
     color: var(--text);
   }
 
@@ -121,31 +127,43 @@
     display: block;
     width: calc(100% + 1rem);
     margin-left: -0.5rem;
-    padding: 0.2rem 0.5rem;
-    border: 1px dashed var(--border);
+    /* No border or vertical padding, so the text stays on the dots; the outline takes no
+       space. Translucent, so the dots show through. */
+    padding: 0 0.5rem;
+    border: none;
+    outline: 1px dashed var(--border);
     border-radius: 6px;
-    background: #fff;
+    background: rgb(255 255 255 / 0.55);
     resize: none;
+  }
+
+  .title-input {
+    height: calc(3 * var(--grid));
+  }
+
+  .description-input {
+    margin-top: var(--grid);
   }
 
   .title-input:focus,
   .description-input:focus {
-    outline: none;
-    border: 1px solid var(--accent);
+    outline: 1px solid var(--accent);
   }
 
   .summary {
     margin: 0;
     font-family: var(--font-ui);
     font-size: 0.9rem;
+    line-height: calc(2 * var(--grid));
     color: var(--text-muted);
   }
 
   .messages {
-    margin: 0 0 1.5rem;
-    padding: 0.75rem 1rem 0.75rem 2rem;
+    margin: 0 0 calc(2 * var(--grid));
+    padding: var(--grid) 1rem var(--grid) 2rem;
     font-family: var(--font-ui);
     font-size: 0.9rem;
+    line-height: calc(2 * var(--grid));
     color: #7a1d1d;
     background: #fbeaea;
     border-radius: 6px;

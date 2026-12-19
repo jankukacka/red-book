@@ -235,13 +235,13 @@
 
 <style>
   .entry {
-    padding: 2rem 0;
+    /* The rule's pixel comes out of the padding, to stay on the dot grid. */
+    padding: calc(2 * var(--grid) - 1px) 0 calc(2 * var(--grid));
     border-top: 1px solid var(--border);
   }
 
   .heading {
     position: relative;
-    margin-bottom: 0.6rem;
   }
 
   /* Red bar beside the heading of the entry highlighted on the map. */
@@ -266,13 +266,14 @@
     display: flex;
     align-items: center;
     justify-content: space-between;
-    min-height: 1.5rem;
+    height: calc(2 * var(--grid));
   }
 
   .date {
     margin: 0;
     font-family: var(--font-ui);
     font-size: 0.8rem;
+    line-height: calc(2 * var(--grid));
     letter-spacing: 0.08em;
     text-transform: uppercase;
     color: var(--text-muted);
@@ -308,56 +309,72 @@
 
   h2,
   .title-input {
-    margin: 0.2rem 0 0;
+    margin: 0;
     font-family: var(--font-book);
     font-size: 1.6rem;
     font-weight: 600;
-    line-height: 1.25;
+    line-height: calc(2 * var(--grid));
     color: var(--text);
   }
 
+  /* Baseline onto the dots (see app.css). */
+  h2 {
+    position: relative;
+    top: -0.125rem;
+  }
+
+  /* Inputs: no border or vertical padding beyond whole dots, so their text stays on the
+     dot grid like the rendered text; the outline takes no space. Translucent, so the
+     dots show through. */
   .title-input,
   .text-input {
     display: block;
     width: calc(100% + 1rem);
-    padding: 0.3rem 0.5rem;
+    padding: 0 0.5rem;
     margin-left: -0.5rem;
-    border: 1px dashed var(--border);
+    border: none;
+    outline: 1px dashed var(--border);
     border-radius: 6px;
-    background: #fff;
+    background: rgb(255 255 255 / 0.55);
+  }
+
+  .title-input {
+    height: calc(2 * var(--grid));
   }
 
   .title-input:focus,
   .text-input:focus {
-    outline: none;
-    border: 1px solid var(--accent);
+    outline: 1px solid var(--accent);
   }
 
   .text-input {
-    margin-top: 1.25rem;
-    min-height: 8rem;
-    resize: vertical;
+    margin-top: var(--grid);
+    padding-top: var(--grid);
+    padding-bottom: var(--grid);
+    min-height: calc(8 * var(--grid));
+    resize: none;
     font-family: var(--font-book);
-    font-size: 1.05rem;
-    line-height: 1.6;
+    font-size: 1.125rem;
+    line-height: calc(2 * var(--grid));
     color: var(--text);
   }
 
   .stats {
     display: flex;
     flex-wrap: wrap;
-    gap: 0.4rem 1.25rem;
+    gap: 0 1.25rem;
     margin: 0;
     padding: 0;
     list-style: none;
     font-family: var(--font-ui);
     font-size: 0.9rem;
+    line-height: calc(2 * var(--grid));
     color: var(--text-muted);
     font-variant-numeric: tabular-nums;
   }
 
   .photos {
-    margin-top: 1rem;
+    margin-top: var(--grid);
     font-family: var(--font-ui);
     font-size: 0.85rem;
   }
@@ -365,13 +382,15 @@
   .photos-header {
     display: flex;
     align-items: center;
+    height: calc(2 * var(--grid));
     gap: 0.75rem;
     color: var(--text-muted);
   }
 
   .photos-header button {
     font: inherit;
-    padding: 0.25rem 0.7rem;
+    height: calc(1.5 * var(--grid));
+    padding: 0 0.7rem;
     border: 1px solid var(--border);
     border-radius: 6px;
     background: #fff;
@@ -387,15 +406,16 @@
   .tray {
     display: grid;
     grid-template-columns: repeat(auto-fill, minmax(5.5rem, 1fr));
-    gap: 0.4rem;
-    margin: 0.6rem 0 0;
+    /* Rows plus gaps add up to whole dots: n rows = 6n dots with the top margin. */
+    grid-auto-rows: calc(5.5 * var(--grid));
+    gap: calc(0.5 * var(--grid));
+    margin: calc(0.5 * var(--grid)) 0 0;
     padding: 0;
     list-style: none;
   }
 
   .tray li {
     position: relative;
-    aspect-ratio: 1;
   }
 
   .tile {
@@ -490,6 +510,6 @@
   }
 
   .text-wrap {
-    margin-top: 1.25rem;
+    margin-top: var(--grid);
   }
 </style>
