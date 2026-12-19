@@ -2,8 +2,8 @@
   import MapView from './lib/map/MapView.svelte'
   import BookPanel from './lib/book/BookPanel.svelte'
   import Toolbar from './lib/book/Toolbar.svelte'
+  import Book from './lib/book/Book.svelte'
   import type { BookActions } from './lib/book/actions'
-  import { scrollSpy } from './lib/book/scrollspy'
   import { diary } from './lib/state/diary.svelte'
   import { onMount } from 'svelte'
   import Lightbox from './lib/media/Lightbox.svelte'
@@ -55,16 +55,37 @@
 
   /** Entry at the reading line of the book; highlighted on the map. */
   let activeEntryId = $state<string | undefined>()
-  let bookPane: HTMLElement
+  let bookPage = $state<HTMLElement>()
+
+  /**
+   * Book cover closed (title on the cover) or open (pages). A diary opened from a bundle
+   * starts closed; a new one from GPX files (not exported yet) opens straight to the pages.
+   */
+  let bookOpen = $state(false)
+  let coverDiaryId: string | undefined
+  $effect(() => {
+    const d = diary.current
+    if (d?.id === coverDiaryId) return
+    coverDiaryId = d?.id
+    bookOpen = !!d && diary.dirty
+  })
+  // Editing and messages happen on the pages.
+  $effect(() => {
+    if (diary.editing || diary.messages.length > 0) bookOpen = true
+  })
 
   /** Map click → scroll the book to that entry. The scrollspy then makes it active. */
   function scrollToEntry(id: string) {
-    const section = bookPane.querySelector(`[data-entry-id="${CSS.escape(id)}"]`)
+    bookOpen = true
+    const section = bookPage?.querySelector(`[data-entry-id="${CSS.escape(id)}"]`)
     section?.scrollIntoView({ behavior: 'smooth', block: 'start' })
   }
 
   onMount(async () => {
     await diary.restore()
+    // A restored diary starts with the cover closed, even with unexported changes.
+    coverDiaryId = diary.current?.id
+    if (!diary.editing && diary.messages.length === 0) bookOpen = false
     // A shared link (?bundle=…) opens that diary. Drop the parameter so a reload restores
     // the autosaved copy instead of downloading again.
     const link = bundleParam(location.search)
@@ -184,11 +205,16 @@
       </div>
     {/if}
   </section>
-  <section
-    class="book-pane"
-    bind:this={bookPane}
-    use:scrollSpy={{ onChange: (id) => (activeEntryId = id) }}
-  >
+  <section class="book-pane">
+    <Book
+      title={diary.current ? diary.current.title || 'Untitled diary' : 'Red Book'}
+      description={diary.current
+        ? diary.current.description
+        : 'Trip diaries: tracks, stories and photos'}
+      bind:open={bookOpen}
+      bind:page={bookPage}
+      onActiveChange={(id) => (activeEntryId = id)}
+    >
     <BookPanel
       diary={diary.current}
       messages={diary.messages}
@@ -196,6 +222,7 @@
       activeId={activeEntryId}
       {actions}
     />
+    </Book>
   </section>
 </main>
 <Toolbar
@@ -303,9 +330,7 @@
   }
 
   .book-pane {
-    overflow-y: auto;
-    background: var(--paper);
-    border-left: 1px solid var(--border);
+    min-height: 0;
   }
 
   .drop-overlay {
@@ -324,11 +349,6 @@
     .layout {
       grid-template-columns: minmax(0, 1fr);
       grid-template-rows: 45fr 55fr;
-    }
-
-    .book-pane {
-      border-left: none;
-      border-top: 1px solid var(--border);
     }
   }
 </style>
