@@ -2,7 +2,7 @@
 export function autosize(node: HTMLTextAreaElement) {
   const resize = () => {
     node.style.height = 'auto'
-    node.style.height = `${node.scrollHeight + 2}px`
+    node.style.height = `${node.scrollHeight + node.offsetHeight - node.clientHeight}px`
   }
   resize()
   node.addEventListener('input', resize)

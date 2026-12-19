@@ -71,23 +71,34 @@
 </div>
 
 <style>
+  /* Every margin and height is whole dots of the page grid (see --grid). */
   .text :global(:first-child) {
     margin-top: 0;
+  }
+
+  .text :global(:last-child) {
+    margin-bottom: 0;
   }
 
   .text :global(h1),
   .text :global(h2),
   .text :global(h3) {
-    font-size: 1.2rem;
-    margin: 1.5rem 0 0.5rem;
+    font-size: 1.25rem;
+    line-height: calc(2 * var(--grid));
+    margin: calc(2 * var(--grid)) 0 0;
+    /* Baseline onto the dots (see app.css). */
+    position: relative;
+    top: -0.025rem;
   }
 
-  .text :global(p) {
-    margin: 0 0 1em;
+  .text :global(p),
+  .text :global(ul),
+  .text :global(ol) {
+    margin: 0 0 var(--grid);
   }
 
   .text :global(blockquote) {
-    margin: 1.25rem 0;
+    margin: var(--grid) 0;
     padding-left: 1rem;
     border-left: 3px solid var(--border);
     color: var(--text-muted);
@@ -99,9 +110,11 @@
   }
 
   .text :global(hr) {
+    height: calc(2 * var(--grid));
     border: none;
     text-align: center;
-    margin: 1.5rem 0;
+    margin: var(--grid) 0;
+    overflow: visible;
   }
 
   .text :global(hr)::after {
@@ -109,11 +122,12 @@
     color: var(--text-muted);
   }
 
-  /* Photos inline in a sentence: small. */
+  /* Photos inline in a sentence: small. Two lines high and bottom-aligned, so the line
+     grows by exactly one line and the text stays on the dots. */
   .text :global(img.media) {
-    height: 4.5em;
+    height: calc(4 * var(--grid));
     width: auto;
-    vertical-align: middle;
+    vertical-align: bottom;
     border-radius: 3px;
     background: var(--border);
     cursor: zoom-in;
@@ -125,7 +139,9 @@
     display: flex;
     gap: 0.4rem;
     overflow-x: auto;
-    margin: 1.25rem 0;
+    /* Fixed height (whole dots) so a scrollbar can't add stray pixels. */
+    height: calc(9 * var(--grid));
+    margin: var(--grid) 0;
     padding-bottom: 0.25rem;
     scrollbar-width: thin;
   }
@@ -136,7 +152,7 @@
 
   .text :global(p.strip img.media) {
     flex: none;
-    height: 9rem;
+    height: 100%;
     max-width: 85%;
   }
 

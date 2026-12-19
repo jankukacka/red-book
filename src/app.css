@@ -5,6 +5,12 @@
   --border: #e4ddd2;
   --accent: #a3262a;
 
+  /* Dot pitch of the book page. Every vertical size in the book (line heights, margins,
+     paddings, photo heights) is a whole multiple, so text lines sit on the dots. */
+  --grid: 1rem;
+  /* Crimson Pro's baseline sits 1/3 em below the middle of its line box. Larger text is
+     nudged (position: relative; top) so its baseline also lands on a dot row. */
+
   --font-book: 'Crimson Pro Variable', Georgia, serif;
   --font-ui: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
 
@@ -27,5 +33,5 @@ body {
 .book {
   font-family: var(--font-book);
   font-size: 1.125rem;
-  line-height: 1.7;
+  line-height: calc(2 * var(--grid));
 }
