@@ -139,8 +139,9 @@
     --sheet-edge: #c9bda6;
     --radius: 14px;
     /* Body text (1.125rem Crimson Pro on a two-dot line) has its baseline 1/3 em below
-       the middle of the line: 1rem + 0.375rem from the line's top, 0.375rem past a dot row. */
-    --dot-y: 0.375rem;
+       the middle of the line: 1rem + 0.375rem from the line's top, 0.375rem past a dot row.
+       The dots sit 3px (0.1875rem) below that, so the text floats just above them. */
+    --dot-y: calc(0.375rem + 0.1875rem);
     --emboss-ink: #f6efe6;
     --emboss-shadow:
       0 -1px 0 rgb(0 0 0 / 0.5),
@@ -181,10 +182,10 @@
     overflow-y: auto;
     border-radius: calc(var(--radius) - 4px);
     background-color: var(--sheet);
-    background-image: radial-gradient(circle, rgb(60 50 40 / 0.22) 1px, transparent 1.4px);
+    background-image: radial-gradient(circle, rgb(60 50 40 / 0.3) 0.6px, transparent 0.95px);
     background-size: var(--grid) var(--grid);
-    /* Dot rows at --dot-y (+ whole dots) from the top of the page: where body text
-       baselines fall. Each dot is drawn at the centre of its tile. */
+    /* Dot rows at --dot-y (+ whole dots) from the top of the page: just below the body
+       text baselines. Each dot is drawn at the centre of its tile. */
     background-position: 0 calc(var(--dot-y) - var(--grid) / 2);
     /* Dots scroll with the text. */
     background-attachment: local;
