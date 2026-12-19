@@ -138,6 +138,11 @@
     --sheet: #f8f3e6;
     --sheet-edge: #c9bda6;
     --radius: 14px;
+    --emboss-ink: #f6efe6;
+    --emboss-shadow:
+      0 -1px 0 rgb(0 0 0 / 0.5),
+      0 1px 0 rgb(255 255 255 / 0.25),
+      0 1px 3px rgb(0 0 0 / 0.2);
 
     position: relative;
     height: 100%;
@@ -263,13 +268,11 @@
     font-family: var(--font-book);
   }
 
-  /* Blind embossing: same red, lit from above. */
+  /* Pressed into the cover, lit from above: dark upper edge, light lower edge. */
   .cover-title,
   .cover-description {
-    color: #8f1c22;
-    text-shadow:
-      0 1px 0 rgb(255 255 255 / 0.24),
-      0 -1px 0 rgb(0 0 0 / 0.45);
+    color: var(--emboss-ink);
+    text-shadow: var(--emboss-shadow);
     overflow-wrap: anywhere;
   }
 
@@ -293,10 +296,9 @@
     align-self: end;
     font-size: 1.6rem;
     line-height: 1;
-    color: #8f1c22;
-    text-shadow:
-      0 1px 0 rgb(255 255 255 / 0.24),
-      0 -1px 0 rgb(0 0 0 / 0.45);
+    color: var(--emboss-ink);
+    text-shadow: var(--emboss-shadow);
+    opacity: 0.6;
   }
 
   @media (prefers-reduced-motion: reduce) {
