@@ -87,9 +87,9 @@
 
 <style>
   .book {
-    max-width: 42rem;
+    max-width: var(--book-width);
     margin: 0 auto;
-    padding: calc(3 * var(--grid)) 2.5rem calc(6 * var(--grid));
+    padding: calc(3 * var(--grid)) var(--book-pad-x) calc(6 * var(--grid));
   }
 
   header {

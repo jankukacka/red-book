@@ -97,9 +97,16 @@
     margin: 0 0 var(--grid);
   }
 
+  /* List text starts two dot columns in. */
+  .text :global(ul),
+  .text :global(ol) {
+    padding-left: calc(2 * var(--grid));
+  }
+
   .text :global(blockquote) {
     margin: var(--grid) 0;
-    padding-left: 1rem;
+    /* Border + padding = one dot, so the quote's text starts on the next dot column. */
+    padding-left: calc(var(--grid) - 3px);
     border-left: 3px solid var(--border);
     color: var(--text-muted);
     font-style: italic;

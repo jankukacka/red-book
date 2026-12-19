@@ -8,6 +8,10 @@
   /* Dot pitch of the book page. Every vertical size in the book (line heights, margins,
      paddings, photo heights) is a whole multiple, so text lines sit on the dots. */
   --grid: 1rem;
+  /* The book's text column, centred on the page. Book.svelte puts a dot column just left
+     of where its text starts, however wide the page is. */
+  --book-width: 42rem;
+  --book-pad-x: 2.5rem;
   /* Crimson Pro's baseline sits 1/3 em below the middle of its line box. Larger text is
      nudged (position: relative; top) so its baseline also lands on a dot row. */
 
